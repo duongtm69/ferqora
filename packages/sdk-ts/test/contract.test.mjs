@@ -1308,3 +1308,40 @@ test('M1.3 FerqoraClient guided merchant onboarding endpoints', async () => {
   assert.equal(calls[1].url, 'https://api.ferqora.app/api/v1/admin/onboarding');
   assert.equal(calls[1].method, 'PUT');
 });
+
+test('Wave 2 FerqoraClient covers theme editor, routing, gift cards, bulk jobs, analytics & adapters', async () => {
+  const calls = [];
+  const client = new FerqoraClient({
+    baseUrl: 'https://api.ferqora.app/api/v1',
+    bearerToken: 'adm_wave2',
+    publishableKey: 'pk_wave2',
+    fetchImpl: async (url, init = {}) => {
+      calls.push({ url: String(url), method: init.method ?? 'GET', headers: init.headers ?? {} });
+      return new Response(JSON.stringify({ items: [], ok: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+
+  await client.adminSaveThemeLayoutDraft('home', [{ type: 'hero', heading: 'Summer' }]);
+  await client.adminPublishThemeLayout('home');
+  await client.getStorefrontThemeLayout('home');
+  await client.adminUpsertRoutingPolicy({
+    strategy: 'fewest_splits',
+    allow_split_shipments: true,
+    max_splits_per_order: 3,
+    prefer_single_location_when_possible: true,
+  });
+  await client.adminIssueGiftCard({ initial_amount_minor: 5000, currency: 'USD' });
+  await client.adminCreateBulkJob({ job_kind: 'catalog_export', format: 'csv' });
+  await client.adminRefreshAnalytics();
+  await client.adminGetCohortAnalytics();
+  await client.adminUpsertAdapterConfig('true', 'vnpay', { enabled: true, secret: 'sec-1234' });
+
+  assert.equal(calls.length, 9);
+  assert.equal(calls[0].url, 'https://api.ferqora.app/api/v1/admin/themes/layouts/home');
+  assert.equal(calls[2].url, 'https://api.ferqora.app/api/v1/storefront/themes/layouts/home');
+  assert.equal(calls[2].headers['X-Ferqora-Publishable-Key'], 'pk_wave2');
+  assert.equal(calls[8].headers['X-Step-Up-Verified'], 'true');
+});

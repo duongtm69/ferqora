@@ -14,6 +14,9 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
+pub mod analytics;
+pub use analytics::*;
+
 /// Wraps sensitive strings (master keys, session secrets, database passwords, API tokens)
 /// so they can NEVER be accidentally printed in `Debug`, `Display`, or JSON logs.
 #[derive(Clone, PartialEq, Eq)]

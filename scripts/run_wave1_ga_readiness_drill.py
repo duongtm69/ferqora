@@ -293,15 +293,15 @@ def main() -> None:
             }
         )
 
-        # 1. Migration roundtrip v19 -> v18 (.down.sql) -> v19
-        print("[2/6] Verifying clean PG16 schema v1..v19 -> 0019.down -> v19 roundtrip...")
+        # 1. Migration roundtrip v23 -> v22 (.down.sql) -> v23
+        print("[2/6] Verifying clean PG16 schema v1..v23 -> 0023.down -> v23 roundtrip...")
         mig1 = json.loads(subprocess.check_output([str(cli_bin), "migrate", "--json"], env=env, text=True))
-        assert mig1["current_schema_version"] == 19, mig1
-        pg_exec_file(drill_url, ROOT / "db/migrations/0019_phase5_transactional_email_and_onboarding.down.sql")
+        assert mig1["current_schema_version"] == 23, mig1
+        pg_exec_file(drill_url, ROOT / "db/migrations/0023_wave2_analytics_and_extended_adapters.down.sql")
         ver_after_down = int(pg_exec_sql(drill_url, "SELECT COALESCE(MAX(version), 0) FROM schema_version;"))
-        assert ver_after_down == 18, f"Expected v18 after 0019 down, got {ver_after_down}"
+        assert ver_after_down == 22, f"Expected v22 after 0023 down, got {ver_after_down}"
         mig2 = json.loads(subprocess.check_output([str(cli_bin), "migrate", "--json"], env=env, text=True))
-        assert mig2["current_schema_version"] == 19, mig2
+        assert mig2["current_schema_version"] == 23, mig2
 
         # 2. Bootstrap + ferqora doctor
         print("[3/6] Running bootstrap-admin & ferqora doctor v19 diagnostics...")

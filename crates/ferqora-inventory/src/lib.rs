@@ -11,6 +11,8 @@
 pub mod domain;
 pub mod fulfillment_repo;
 pub mod repo;
+pub mod routing;
 
 pub use domain::*;
 pub use repo::{run_with_serialization_retry, PgInventoryRepository};
+pub use routing::*;

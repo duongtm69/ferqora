@@ -1454,6 +1454,365 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /storefront/themes/layouts/{page_key}:
+    get:
+      operationId: storefrontGetThemeLayout
+      tags: [StorefrontCatalog]
+      summary: Fetch published visual theme section layout for a storefront page (strictly isolates drafts; ETag/If-None-Match 304)
+      parameters:
+        - { name: page_key, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Published layout
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorefrontPublishedLayoutView' }
+        '304': { description: Not Modified }
+        '404': { description: Layout not published }
+
+  /admin/themes/layouts/{page_key}:
+    get:
+      operationId: adminGetThemeLayout
+      tags: [AdminStore]
+      summary: Fetch draft and published visual theme layout for a page
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: page_key, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Theme layout state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThemePageLayoutView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      operationId: adminSaveThemeLayoutDraft
+      tags: [AdminStore]
+      summary: Save XSS-sanitized visual theme section draft layout
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: page_key, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveThemeLayoutBody' }
+      responses:
+        '200':
+          description: Saved draft layout
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThemePageLayoutView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /admin/themes/layouts/{page_key}/publish:
+    post:
+      operationId: adminPublishThemeLayout
+      tags: [AdminStore]
+      summary: Publish visual theme layout draft to storefront and mint a new ETag revision
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: page_key, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Published layout
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThemePageLayoutView' }
+
+  /admin/themes/layouts/{page_key}/revisions:
+    get:
+      operationId: adminListThemeLayoutRevisions
+      tags: [AdminStore]
+      summary: List immutable historical revisions for a visual theme page layout
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: page_key, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Layout revision history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ThemeLayoutRevisionView' }
+
+  /admin/themes/layouts/{page_key}/revisions/{version}/rollback:
+    post:
+      operationId: adminRollbackThemeLayout
+      tags: [AdminStore]
+      summary: Roll back visual theme layout to an immutable prior revision and invalidate ETag
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: page_key, in: path, required: true, schema: { type: string } }
+        - { name: version, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Rolled back layout
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThemePageLayoutView' }
+
+  /admin/inventory/routing-policy:
+    get:
+      operationId: adminGetInventoryRoutingPolicy
+      tags: [AdminCatalog]
+      summary: Get store multi-location fulfillment inventory routing policy
+      security: [{ adminBearer: [] }]
+      responses:
+        '200':
+          description: Routing policy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryRoutingPolicyView' }
+    put:
+      operationId: adminUpsertInventoryRoutingPolicy
+      tags: [AdminCatalog]
+      summary: Update store multi-location inventory routing strategy
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpsertRoutingPolicyInput' }
+      responses:
+        '200':
+          description: Updated routing policy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryRoutingPolicyView' }
+
+  /admin/inventory/routing-policy/simulate:
+    post:
+      operationId: adminSimulateInventoryRouting
+      tags: [AdminCatalog]
+      summary: Simulate split-shipment routing plan with i128 shipping and tax pro-ration
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SimulateRoutingInput' }
+      responses:
+        '200':
+          description: Simulated split plan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutingPlanView' }
+
+  /admin/gift-cards:
+    get:
+      operationId: adminListGiftCards
+      tags: [AdminOrders]
+      summary: List store gift cards
+      security: [{ adminBearer: [] }]
+      responses:
+        '200':
+          description: Gift card list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/GiftCardView' }
+    post:
+      operationId: adminIssueGiftCard
+      tags: [AdminOrders]
+      summary: Issue a double-entry gift card
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IssueGiftCardInput' }
+      responses:
+        '201':
+          description: Issued gift card
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GiftCardView' }
+
+  /admin/gift-cards/{gift_card_id}/redeem:
+    post:
+      operationId: adminRedeemGiftCard
+      tags: [AdminOrders]
+      summary: Atomically and idempotently redeem gift card balance under FOR UPDATE lock
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: gift_card_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RedeemGiftCardInput' }
+      responses:
+        '200':
+          description: Redemption result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GiftCardRedemptionResult' }
+
+  /admin/customers/{customer_id}/store-credit:
+    get:
+      operationId: adminGetCustomerStoreCredit
+      tags: [AdminOrders]
+      summary: Get customer store credit balance and double-entry ledger entries
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: customer_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: currency, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: Customer store credit view
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerStoreCreditView' }
+    post:
+      operationId: adminRecordCustomerStoreCredit
+      tags: [AdminOrders]
+      summary: Append an idempotent credit/debit entry to a customer store credit ledger
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: customer_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordStoreCreditEntryInput' }
+      responses:
+        '201':
+          description: Recorded store credit entry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StoreCreditLedgerEntryView' }
+
+  /admin/bulk-jobs:
+    get:
+      operationId: adminListBulkJobs
+      tags: [AdminCatalog]
+      summary: List async bulk CSV/JSON import and export jobs
+      security: [{ adminBearer: [] }]
+      responses:
+        '200':
+          description: Bulk job list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/BulkJobView' }
+    post:
+      operationId: adminCreateBulkJob
+      tags: [AdminCatalog]
+      summary: Enqueue an async bulk import/export job
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateBulkJobInput' }
+      responses:
+        '202':
+          description: Queued bulk job
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkJobView' }
+
+  /admin/bulk-jobs/{job_id}:
+    get:
+      operationId: adminGetBulkJob
+      tags: [AdminCatalog]
+      summary: Get status and row-level error report of a bulk import/export job
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: job_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Bulk job detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkJobView' }
+
+  /admin/analytics/cohorts:
+    get:
+      operationId: adminGetCohortAnalytics
+      tags: [AdminStore]
+      summary: Query pre-aggregated monthly cohort customer retention (< 100ms, zero order locks)
+      security: [{ adminBearer: [] }]
+      responses:
+        '200':
+          description: Cohort retention rows
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/analytics/funnel:
+    get:
+      operationId: adminGetFunnelAnalytics
+      tags: [AdminStore]
+      summary: Query pre-aggregated daily cart-to-paid checkout conversion funnel
+      security: [{ adminBearer: [] }]
+      responses:
+        '200':
+          description: Checkout funnel rows
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/analytics/refresh:
+    post:
+      operationId: adminRefreshAnalytics
+      tags: [AdminStore]
+      summary: Refresh pre-aggregated daily metrics, checkout funnel, and cohort retention tables
+      security: [{ adminBearer: [] }]
+      responses:
+        '200':
+          description: Refresh summary
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/adapters/{adapter_kind}:
+    get:
+      operationId: adminGetAdapterConfig
+      tags: [AdminStore]
+      summary: Get redacted optional adapter config (vnpay, paypal, stripe_tax, valkey, meilisearch, typesense)
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: adapter_kind, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Adapter configuration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StoreAdapterConfigView' }
+    put:
+      operationId: adminUpsertAdapterConfig
+      tags: [AdminStore]
+      summary: Save FQMF2 encrypted store adapter configuration (requires Step-Up MFA)
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: adapter_kind, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpsertStoreAdapterConfigInput' }
+      responses:
+        '200':
+          description: Updated adapter configuration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StoreAdapterConfigView' }
+
   /admin/orders/{order_id}/refunds:
     post:
       operationId: adminCreateRefund
@@ -7271,3 +7630,178 @@ components:
         acknowledge_step: { type: [string, 'null'] }
         unacknowledge_step: { type: [string, 'null'] }
         dismissed: { type: [boolean, 'null'] }
+
+    SaveThemeLayoutBody:
+      type: object
+      required: [sections]
+      properties:
+        sections: { type: array }
+
+    ThemePageLayoutView:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        store_id: { type: string, format: uuid }
+        page_key: { type: string }
+        draft_sections: { type: array }
+        published_sections: { type: [array, 'null'] }
+        published_version: { type: integer }
+        published_etag: { type: [string, 'null'] }
+
+    ThemeLayoutRevisionView:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        page_key: { type: string }
+        version: { type: integer }
+        sections: { type: array }
+        etag: { type: string }
+
+    StorefrontPublishedLayoutView:
+      type: object
+      properties:
+        page_key: { type: string }
+        version: { type: integer }
+        etag: { type: string }
+        sections: { type: array }
+
+    InventoryRoutingPolicyView:
+      type: object
+      properties:
+        store_id: { type: string, format: uuid }
+        strategy: { type: string }
+        allow_split_shipments: { type: boolean }
+        max_splits_per_order: { type: integer }
+        prefer_single_location_when_possible: { type: boolean }
+
+    UpsertRoutingPolicyInput:
+      type: object
+      required: [strategy, allow_split_shipments, max_splits_per_order, prefer_single_location_when_possible]
+      properties:
+        strategy: { type: string }
+        allow_split_shipments: { type: boolean }
+        max_splits_per_order: { type: integer }
+        prefer_single_location_when_possible: { type: boolean }
+
+    SimulateRoutingInput:
+      type: object
+      required: [destination_country, currency, total_shipping_minor, total_tax_minor, items]
+      properties:
+        reference_key: { type: [string, 'null'] }
+        destination_country: { type: string }
+        destination_region: { type: [string, 'null'] }
+        currency: { type: string }
+        total_shipping_minor: { type: integer }
+        total_tax_minor: { type: integer }
+        items: { type: array }
+
+    RoutingPlanView:
+      type: object
+      properties:
+        reference_key: { type: string }
+        strategy_used: { type: string }
+        distinct_locations: { type: integer }
+        splits: { type: array }
+
+    GiftCardView:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        last_four: { type: string }
+        currency: { type: string }
+        initial_amount_minor: { type: integer }
+        balance_minor: { type: integer }
+        status: { type: string }
+        plaintext_code_once: { type: [string, 'null'] }
+
+    IssueGiftCardInput:
+      type: object
+      required: [initial_amount_minor, currency]
+      properties:
+        code: { type: [string, 'null'] }
+        initial_amount_minor: { type: integer }
+        currency: { type: string }
+        customer_id: { type: [string, 'null'], format: uuid }
+
+    RedeemGiftCardInput:
+      type: object
+      required: [amount_minor, idempotency_key]
+      properties:
+        amount_minor: { type: integer }
+        idempotency_key: { type: string }
+
+    GiftCardRedemptionResult:
+      type: object
+      properties:
+        gift_card_id: { type: string, format: uuid }
+        transaction_id: { type: string, format: uuid }
+        redeemed_minor: { type: integer }
+        remaining_balance_minor: { type: integer }
+        replayed: { type: boolean }
+
+    CustomerStoreCreditView:
+      type: object
+      properties:
+        customer_id: { type: string, format: uuid }
+        currency: { type: string }
+        balance_minor: { type: integer }
+        entries: { type: array }
+
+    RecordStoreCreditEntryInput:
+      type: object
+      required: [entry_kind, currency, amount_delta_minor, idempotency_key]
+      properties:
+        entry_kind: { type: string }
+        currency: { type: string }
+        amount_delta_minor: { type: integer }
+        idempotency_key: { type: string }
+
+    StoreCreditLedgerEntryView:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        entry_kind: { type: string }
+        currency: { type: string }
+        amount_delta_minor: { type: integer }
+        balance_after_minor: { type: integer }
+        replayed: { type: boolean }
+
+    CreateBulkJobInput:
+      type: object
+      required: [job_kind]
+      properties:
+        job_kind: { type: string }
+        format: { type: [string, 'null'] }
+        input_payload: { type: [string, 'null'] }
+
+    BulkJobView:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        job_kind: { type: string }
+        status: { type: string }
+        total_rows: { type: integer }
+        processed_rows: { type: integer }
+        succeeded_rows: { type: integer }
+        failed_rows: { type: integer }
+        error_report: { type: array }
+        output_payload: { type: [string, 'null'] }
+
+    StoreAdapterConfigView:
+      type: object
+      properties:
+        adapter_kind: { type: string }
+        enabled: { type: boolean }
+        endpoint_url: { type: [string, 'null'] }
+        public_identifier: { type: [string, 'null'] }
+        has_secret: { type: boolean }
+        secret_hint: { type: [string, 'null'] }
+
+    UpsertStoreAdapterConfigInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        endpoint_url: { type: [string, 'null'] }
+        public_identifier: { type: [string, 'null'] }
+        secret: { type: [string, 'null'] }

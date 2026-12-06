@@ -123,6 +123,20 @@ use notification_handlers::{
 mod onboarding_handlers;
 use onboarding_handlers::{handle_admin_get_onboarding, handle_admin_update_onboarding};
 
+mod wave2_handlers;
+use wave2_handlers::{
+    handle_admin_create_bulk_job, handle_admin_get_adapter_config, handle_admin_get_bulk_job,
+    handle_admin_get_cohort_analytics, handle_admin_get_customer_store_credit,
+    handle_admin_get_funnel_analytics, handle_admin_get_routing_policy,
+    handle_admin_get_theme_layout, handle_admin_issue_gift_card, handle_admin_list_bulk_jobs,
+    handle_admin_list_gift_cards, handle_admin_list_theme_layout_revisions,
+    handle_admin_publish_theme_layout, handle_admin_record_customer_store_credit,
+    handle_admin_redeem_gift_card, handle_admin_refresh_analytics,
+    handle_admin_rollback_theme_layout, handle_admin_save_theme_layout_draft,
+    handle_admin_simulate_routing_policy, handle_admin_upsert_adapter_config,
+    handle_admin_upsert_routing_policy, handle_storefront_get_theme_layout,
+};
+
 mod market_access_handlers;
 mod readiness_handlers;
 pub mod readiness_service;
@@ -1037,6 +1051,10 @@ pub fn build_api_router(state: ApiAppState) -> Router {
             get(handle_storefront_get_product_by_handle),
         )
         .route(
+            "/api/v1/storefront/themes/layouts/{page_key}",
+            get(handle_storefront_get_theme_layout),
+        )
+        .route(
             "/api/v1/storefront/carts",
             post(handle_storefront_create_cart),
         )
@@ -1535,6 +1553,68 @@ pub fn build_api_router(state: ApiAppState) -> Router {
         .route(
             "/api/v1/admin/onboarding",
             get(handle_admin_get_onboarding).put(handle_admin_update_onboarding),
+        )
+        // Wave 2: Community v1.1 (Theme Visual Editor, Inventory Routing, Gift Cards, Store Credit, Bulk Jobs, Analytics, Adapters)
+        .route(
+            "/api/v1/admin/themes/layouts/{page_key}",
+            get(handle_admin_get_theme_layout).put(handle_admin_save_theme_layout_draft),
+        )
+        .route(
+            "/api/v1/admin/themes/layouts/{page_key}/publish",
+            post(handle_admin_publish_theme_layout),
+        )
+        .route(
+            "/api/v1/admin/themes/layouts/{page_key}/revisions",
+            get(handle_admin_list_theme_layout_revisions),
+        )
+        .route(
+            "/api/v1/admin/themes/layouts/{page_key}/revisions/{version}/rollback",
+            post(handle_admin_rollback_theme_layout),
+        )
+        .route(
+            "/api/v1/admin/inventory/routing-policy",
+            get(handle_admin_get_routing_policy).put(handle_admin_upsert_routing_policy),
+        )
+        .route(
+            "/api/v1/admin/inventory/routing-policy/simulate",
+            post(handle_admin_simulate_routing_policy),
+        )
+        .route(
+            "/api/v1/admin/gift-cards",
+            get(handle_admin_list_gift_cards).post(handle_admin_issue_gift_card),
+        )
+        .route(
+            "/api/v1/admin/gift-cards/{gift_card_id}/redeem",
+            post(handle_admin_redeem_gift_card),
+        )
+        .route(
+            "/api/v1/admin/customers/{customer_id}/store-credit",
+            get(handle_admin_get_customer_store_credit)
+                .post(handle_admin_record_customer_store_credit),
+        )
+        .route(
+            "/api/v1/admin/bulk-jobs",
+            get(handle_admin_list_bulk_jobs).post(handle_admin_create_bulk_job),
+        )
+        .route(
+            "/api/v1/admin/bulk-jobs/{job_id}",
+            get(handle_admin_get_bulk_job),
+        )
+        .route(
+            "/api/v1/admin/analytics/cohorts",
+            get(handle_admin_get_cohort_analytics),
+        )
+        .route(
+            "/api/v1/admin/analytics/funnel",
+            get(handle_admin_get_funnel_analytics),
+        )
+        .route(
+            "/api/v1/admin/analytics/refresh",
+            post(handle_admin_refresh_analytics),
+        )
+        .route(
+            "/api/v1/admin/adapters/{adapter_kind}",
+            get(handle_admin_get_adapter_config).put(handle_admin_upsert_adapter_config),
         )
         .route(
             "/api/v1/admin/customers/{customer_id}/anonymize",

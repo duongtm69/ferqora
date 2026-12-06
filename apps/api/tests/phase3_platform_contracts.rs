@@ -1646,7 +1646,7 @@ async fn p3_08_database_migrations_fresh_upgrade_and_checksum_protection() {
         .unwrap();
     assert_eq!(
         applied,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
     );
     assert_eq!(
         MigrationRunner::current_version(&fresh_pool).await.unwrap(),
@@ -1689,7 +1689,10 @@ async fn p3_08_database_migrations_fresh_upgrade_and_checksum_protection() {
     let upgraded = MigrationRunner::run_pending_migrations(&upg_pool)
         .await
         .unwrap();
-    assert_eq!(upgraded, vec![8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+    assert_eq!(
+        upgraded,
+        vec![8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+    );
     assert_eq!(
         MigrationRunner::current_version(&upg_pool).await.unwrap(),
         LATEST_SCHEMA_VERSION

@@ -8,11 +8,16 @@
 use std::str::FromStr;
 
 pub mod capabilities;
+pub mod extended_adapters;
 pub mod fx_governance;
+pub mod gift_cards;
 pub mod provider_architecture;
 pub mod stripe_client;
 pub mod stripe_config;
 pub mod stripe_ops;
+
+pub use extended_adapters::*;
+pub use gift_cards::*;
 
 pub use capabilities::{
     validate_payment_intent_for_provider, CurrencyCapability, PaymentProviderCapabilities,

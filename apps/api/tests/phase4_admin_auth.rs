@@ -197,18 +197,25 @@ async fn p4_01_bootstrap_initial_admin_concurrency_encryption_and_migrations() {
         .unwrap();
     assert_eq!(
         applied_v9_12,
-        vec![9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        vec![9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
     );
     assert_eq!(
         MigrationRunner::current_version(&upg_pool).await.unwrap(),
         LATEST_SCHEMA_VERSION
     );
 
-    // Verify down + re-up migration for 0019..0009
-    let down_0019 = include_str!(
-        "../../../db/migrations/0019_phase5_transactional_email_and_onboarding.down.sql"
-    );
-    sqlx::raw_sql(down_0019).execute(&upg_pool).await.unwrap();
+    // Verify down + re-up migration for 0023..0009
+    for down_sql in [
+        include_str!("../../../db/migrations/0023_wave2_analytics_and_extended_adapters.down.sql"),
+        include_str!("../../../db/migrations/0022_wave2_gift_cards_credit_bulk_jobs.down.sql"),
+        include_str!("../../../db/migrations/0021_wave2_inventory_routing.down.sql"),
+        include_str!("../../../db/migrations/0020_wave2_visual_theme_editor.down.sql"),
+        include_str!(
+            "../../../db/migrations/0019_phase5_transactional_email_and_onboarding.down.sql"
+        ),
+    ] {
+        sqlx::raw_sql(down_sql).execute(&upg_pool).await.unwrap();
+    }
     let down_0018 = include_str!(
         "../../../db/migrations/0018_phase5_global_readiness_evidence_ledger.down.sql"
     );
@@ -243,7 +250,10 @@ async fn p4_01_bootstrap_initial_admin_concurrency_encryption_and_migrations() {
     let reapplied = MigrationRunner::run_pending_migrations(&upg_pool)
         .await
         .unwrap();
-    assert_eq!(reapplied, vec![9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+    assert_eq!(
+        reapplied,
+        vec![9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+    );
     upg_pool.close().await;
 
     // -------------------------------------------------------------------------
@@ -260,7 +270,7 @@ async fn p4_01_bootstrap_initial_admin_concurrency_encryption_and_migrations() {
         .unwrap();
     assert_eq!(
         applied_all,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
     );
 
     // Scenario 4b: Weak password (< 12 chars) rejected before any state is written

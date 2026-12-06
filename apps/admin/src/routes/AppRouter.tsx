@@ -105,6 +105,11 @@ const OnboardingWizardPage = lazy(() =>
     default: m.OnboardingWizardPage,
   }))
 );
+const Wave2WorkspacePage = lazy(() =>
+  import('../features/wave2/Wave2WorkspacePage').then((m) => ({
+    default: m.Wave2WorkspacePage,
+  }))
+);
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -351,6 +356,16 @@ export const AppRouter: React.FC = () => (
           <Suspense fallback={<LoadingSkeleton rows={5} />}>
             <RequirePermission permission="store.read">
               <ThemesPage />
+            </RequirePermission>
+          </Suspense>
+        }
+      />
+      <Route
+        path="operations/v1-1"
+        element={
+          <Suspense fallback={<LoadingSkeleton rows={4} />}>
+            <RequirePermission permission="store.read">
+              <Wave2WorkspacePage />
             </RequirePermission>
           </Suspense>
         }

@@ -520,7 +520,7 @@ def main():
         )
         restore_ms = round((time.perf_counter() - t_rest0) * 1000.0, 1)
         assert rest_json["checksum_verified"] is True
-        assert rest_json["restored_schema_version"] == 19
+        assert rest_json["restored_schema_version"] == 23
         assert rest_json["store_count"] == 1 and rest_json["product_count"] == 1 and rest_json["order_count"] == 1
 
         # Reconcile least-privilege runtime role on restored DR DB so DR API runs without superuser
@@ -622,9 +622,9 @@ def main():
         }
         ok("P05", f"Scheduled backup ({dump_bytes}B, {backup_ms}ms) & isolated DR restore drill (restore={restore_ms}ms, RTO={rto_total_ms}ms) verified via live isolated API")
 
-        # P06 — Supported v18->v19 upgrade & compatible application rollback verification
+        # P06 — Supported v22->v23 upgrade & compatible application rollback verification
         run_cmd(compose_cmd + ["exec", "-T", "postgres", "createdb", "-U", "ferqora_pilot", "ferqora_pilot_upg_v15"])
-        for ver in range(1, 19):
+        for ver in range(1, 23):
             mig_files = sorted((ROOT / "db" / "migrations").glob(f"{ver:04d}_*.up.sql"))
             sql_text = mig_files[0].read_text(encoding="utf-8")
             sha = hashlib.sha256(sql_text.encode("utf-8")).hexdigest()
@@ -670,7 +670,7 @@ def main():
                 ]
             ).stdout
         )
-        assert upg_json["applied_versions"] == [19] and upg_json["current_schema_version"] == 19
+        assert upg_json["applied_versions"] == [23] and upg_json["current_schema_version"] == 23
         assert upg_json["runtime_role_reconciled"] == "ferqora_pilot_app"
 
         # Application rollback simulation: recreate ferqora-api using pinned image digest and verify /readyz + order persistence

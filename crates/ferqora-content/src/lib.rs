@@ -16,6 +16,9 @@ use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use uuid::Uuid;
 
+pub mod visual_editor;
+pub use visual_editor::*;
+
 pub const STOREFRONT_THEME_CONTRACT_MAJOR: u32 = 1;
 pub const STOREFRONT_THEME_CONTRACT_VERSION: &str = "1.0.0";
 pub const MAX_THEME_CONFIG_BYTES: usize = 262_144;

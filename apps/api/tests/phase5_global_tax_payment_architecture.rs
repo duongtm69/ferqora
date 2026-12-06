@@ -179,7 +179,7 @@ async fn migration_v14_clean_install_rollback_and_v13_upgrade_preserve_zero_acti
         .expect("v1..v14 clean install");
     assert_eq!(
         applied,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
     );
 
     let (sup_cnt, active_tax_cnt, active_pay_cnt): (i64, i64, i64) = sqlx::query_as(
@@ -200,11 +200,18 @@ async fn migration_v14_clean_install_rollback_and_v13_upgrade_preserve_zero_acti
         "PRODUCTION_PAYMENT_PROVIDERS_ACTIVE must be 0"
     );
 
-    // 2. Rollback 0019..0014 -> re-up via MigrationRunner
-    let down_0019 = include_str!(
-        "../../../db/migrations/0019_phase5_transactional_email_and_onboarding.down.sql"
-    );
-    sqlx::raw_sql(down_0019).execute(&pool).await.unwrap();
+    // 2. Rollback 0023..0014 -> re-up via MigrationRunner
+    for down_sql in [
+        include_str!("../../../db/migrations/0023_wave2_analytics_and_extended_adapters.down.sql"),
+        include_str!("../../../db/migrations/0022_wave2_gift_cards_credit_bulk_jobs.down.sql"),
+        include_str!("../../../db/migrations/0021_wave2_inventory_routing.down.sql"),
+        include_str!("../../../db/migrations/0020_wave2_visual_theme_editor.down.sql"),
+        include_str!(
+            "../../../db/migrations/0019_phase5_transactional_email_and_onboarding.down.sql"
+        ),
+    ] {
+        sqlx::raw_sql(down_sql).execute(&pool).await.unwrap();
+    }
     let down_0018 = include_str!(
         "../../../db/migrations/0018_phase5_global_readiness_evidence_ledger.down.sql"
     );
@@ -270,7 +277,7 @@ async fn migration_v14_clean_install_rollback_and_v13_upgrade_preserve_zero_acti
     let upgraded = MigrationRunner::run_pending_migrations(&pool)
         .await
         .expect("v13 -> v16 live upgrade");
-    assert_eq!(upgraded, vec![14, 15, 16, 17, 18, 19]);
+    assert_eq!(upgraded, vec![14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
 
     let (presentment_ccy, tax_minor): (Option<String>, i64) =
         sqlx::query_as("SELECT trim(presentment_currency), tax_minor FROM orders WHERE id = $1")
