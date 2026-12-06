@@ -268,7 +268,7 @@ def main():
             "FERQORA_BOOTSTRAP_ADMIN_PASSWORD": ADMIN_PASS,
         }
         mig_out = json.loads(run_cmd([str(ferqora_bin), "migrate", "--json"], env=base_env).stdout)
-        assert mig_out["current_schema_version"] == 18
+        assert mig_out["current_schema_version"] == 19
 
         boot_out = json.loads(
             run_cmd(

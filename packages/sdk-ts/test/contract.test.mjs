@@ -1234,3 +1234,46 @@ test('P5-12G-04 adminGetMe exposes authoritative boolean is_platform_admin flag'
   assert.ok(me.permissions.includes('audit.read'));
   assert.ok(me.permissions.includes('store.manage'));
 });
+
+test('M1.2 FerqoraClient transactional email settings, step-up MFA, and delivery queue', async () => {
+  const calls = [];
+  const client = new FerqoraClient({
+    baseUrl: 'https://api.ferqora.app/api/v1',
+    bearerToken: 'adm_owner_email_1',
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), method: init?.method, headers: init?.headers });
+      return new Response(JSON.stringify({ ok: true, items: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+
+  await client.adminGetEmailNotificationConfig();
+  await client.adminUpsertEmailNotificationConfig('true', {
+    provider_kind: 'smtp',
+    enabled: true,
+    from_name: 'Flagship Store',
+    from_email: 'orders@flagship.example',
+    smtp_host: 'smtp.flagship.example',
+    smtp_port: 587,
+    smtp_tls_mode: 'starttls',
+    smtp_username: 'mailer',
+    credential: 'super-secret-smtp-password',
+  });
+  await client.adminSendTestEmailNotification('idem-email-test-0001', 'true', {
+    recipient_email: 'owner@flagship.example',
+    locale: 'vi-VN',
+  });
+  await client.adminListEmailDeliveries({ limit: 25 });
+
+  assert.equal(calls.length, 4);
+  assert.equal(calls[0].url, 'https://api.ferqora.app/api/v1/admin/settings/notifications/email');
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[1].method, 'PUT');
+  assert.equal(calls[1].headers['X-Step-Up-Verified'], 'true');
+  assert.equal(calls[2].url, 'https://api.ferqora.app/api/v1/admin/settings/notifications/email/test');
+  assert.equal(calls[2].method, 'POST');
+  assert.equal(calls[2].headers['Idempotency-Key'], 'idem-email-test-0001');
+  assert.equal(calls[3].url, 'https://api.ferqora.app/api/v1/admin/notifications/email/deliveries?limit=25');
+});

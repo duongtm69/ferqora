@@ -486,6 +486,7 @@ dependencies = [
 name = "ferqora-extension"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "bytes",
  "chrono",
  "ferqora-foundation",
@@ -495,15 +496,20 @@ dependencies = [
  "hex",
  "hmac",
  "httparse",
+ "reqwest",
+ "rustls",
+ "rustls-pki-types",
  "serde",
  "serde_json",
  "sha2",
  "sqlx",
  "subtle",
  "tokio",
+ "tokio-rustls",
  "tracing",
  "url",
  "uuid",
+ "webpki-roots",
 ]
 
 [[package]]

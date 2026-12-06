@@ -1724,6 +1724,71 @@ export interface AdminMfaVerifyResponse {
   readonly user_id: string;
 }
 
+export type EmailProviderKind = 'disabled' | 'console_sink' | 'smtp' | 'resend_https';
+export type SmtpTlsMode = 'starttls' | 'implicit_tls' | 'none_local_test';
+
+export interface AdminEmailConfigView {
+  readonly store_id: string;
+  readonly provider_kind: EmailProviderKind;
+  readonly enabled: boolean;
+  readonly from_name: string;
+  readonly from_email: string;
+  readonly reply_to_email?: string | null;
+  readonly smtp_host?: string | null;
+  readonly smtp_port?: number | null;
+  readonly smtp_tls_mode: SmtpTlsMode;
+  readonly smtp_username?: string | null;
+  readonly has_credential: boolean;
+  readonly credential_hint?: string | null;
+  readonly api_endpoint_url?: string | null;
+  readonly notify_order_confirmed: boolean;
+  readonly notify_fulfillment_shipped: boolean;
+  readonly notify_refund_succeeded: boolean;
+  readonly last_tested_at?: string | null;
+  readonly updated_at?: string | null;
+}
+
+export interface UpsertEmailConfigRequest {
+  readonly provider_kind: EmailProviderKind;
+  readonly enabled: boolean;
+  readonly from_name: string;
+  readonly from_email: string;
+  readonly reply_to_email?: string | null;
+  readonly smtp_host?: string | null;
+  readonly smtp_port?: number | null;
+  readonly smtp_tls_mode?: SmtpTlsMode | null;
+  readonly smtp_username?: string | null;
+  readonly credential?: string | null;
+  readonly api_endpoint_url?: string | null;
+  readonly notify_order_confirmed?: boolean | null;
+  readonly notify_fulfillment_shipped?: boolean | null;
+  readonly notify_refund_succeeded?: boolean | null;
+}
+
+export interface SendTestEmailRequest {
+  readonly recipient_email: string;
+  readonly locale?: string | null;
+}
+
+export interface AdminEmailDeliveryView {
+  readonly id: string;
+  readonly store_id: string;
+  readonly outbox_event_id?: string | null;
+  readonly template_key: string;
+  readonly locale: string;
+  readonly recipient_email_sha256: string;
+  readonly subject: string;
+  readonly status: 'queued' | 'retry_scheduled' | 'sent' | 'dead_lettered' | 'suppressed_tombstone';
+  readonly attempts: number;
+  readonly max_attempts: number;
+  readonly next_attempt_at: string;
+  readonly provider_message_id?: string | null;
+  readonly last_error_sanitized?: string | null;
+  readonly sent_at?: string | null;
+  readonly dead_lettered_at?: string | null;
+  readonly created_at: string;
+}
+
 export interface ThemeAsset {
   readonly asset_key: string;
   readonly url: string;
@@ -2342,6 +2407,42 @@ export class FerqoraClient {
       'DELETE',
       `/admin/settings/payments/stripe/${encodeURIComponent(mode)}`,
       { stepUpVerified }
+    );
+  }
+
+  public adminGetEmailNotificationConfig(): Promise<AdminEmailConfigView> {
+    return this.request<AdminEmailConfigView>('GET', '/admin/settings/notifications/email');
+  }
+
+  public adminUpsertEmailNotificationConfig(
+    stepUpVerified: string,
+    body: UpsertEmailConfigRequest
+  ): Promise<AdminEmailConfigView> {
+    return this.request<AdminEmailConfigView>('PUT', '/admin/settings/notifications/email', {
+      body,
+      stepUpVerified,
+    });
+  }
+
+  public adminSendTestEmailNotification(
+    idempotencyKey: string,
+    stepUpVerified: string,
+    body: SendTestEmailRequest
+  ): Promise<AdminEmailDeliveryView> {
+    return this.request<AdminEmailDeliveryView>(
+      'POST',
+      '/admin/settings/notifications/email/test',
+      { body, idempotencyKey, stepUpVerified }
+    );
+  }
+
+  public adminListEmailDeliveries(
+    query?: { readonly limit?: number }
+  ): Promise<{ readonly items: readonly AdminEmailDeliveryView[] }> {
+    const qs = query?.limit !== undefined ? `?limit=${encodeURIComponent(String(query.limit))}` : '';
+    return this.request<{ readonly items: readonly AdminEmailDeliveryView[] }>(
+      'GET',
+      `/admin/notifications/email/deliveries${qs}`
     );
   }
 

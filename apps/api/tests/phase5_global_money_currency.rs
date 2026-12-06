@@ -203,7 +203,7 @@ async fn migration_clean_room_v12_and_live_v11_to_v12_upgrade_preserve_monetary_
         .unwrap();
     assert_eq!(
         applied,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     );
     assert_eq!(
         MigrationRunner::current_version(&clean_pool).await.unwrap(),
@@ -237,7 +237,11 @@ async fn migration_clean_room_v12_and_live_v11_to_v12_upgrade_preserve_monetary_
     .unwrap();
     assert_eq!(excluded_cnt, 0);
 
-    // Verify 0016..0012 rollback -> deterministic re-up on clean DB
+    // Verify 0019..0012 rollback -> deterministic re-up on clean DB
+    let down_0019 = include_str!(
+        "../../../db/migrations/0019_phase5_transactional_email_and_onboarding.down.sql"
+    );
+    sqlx::raw_sql(down_0019).execute(&clean_pool).await.unwrap();
     let down_0018 = include_str!(
         "../../../db/migrations/0018_phase5_global_readiness_evidence_ledger.down.sql"
     );
@@ -273,7 +277,7 @@ async fn migration_clean_room_v12_and_live_v11_to_v12_upgrade_preserve_monetary_
     let reapplied = MigrationRunner::run_pending_migrations(&clean_pool)
         .await
         .unwrap();
-    assert_eq!(reapplied, vec![12, 13, 14, 15, 16, 17, 18]);
+    assert_eq!(reapplied, vec![12, 13, 14, 15, 16, 17, 18, 19]);
     let (after_reup_cnt,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM currencies")
         .fetch_one(&clean_pool)
         .await
@@ -354,7 +358,7 @@ async fn migration_clean_room_v12_and_live_v11_to_v12_upgrade_preserve_monetary_
     let upgraded = MigrationRunner::run_pending_migrations(&upg_pool)
         .await
         .unwrap();
-    assert_eq!(upgraded, vec![12, 13, 14, 15, 16, 17, 18]);
+    assert_eq!(upgraded, vec![12, 13, 14, 15, 16, 17, 18, 19]);
     assert_eq!(
         MigrationRunner::current_version(&upg_pool).await.unwrap(),
         LATEST_SCHEMA_VERSION

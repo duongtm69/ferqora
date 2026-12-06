@@ -11,9 +11,10 @@
 use std::{collections::HashMap, fmt, sync::Arc, time::Duration};
 
 use ferqora_extension::{
-    OutboxEventRecord, OutboxFailureDisposition, PgOutboxRepository, PgWebhookDeliveryRepository,
-    PinnedHttp1Transport, SystemDnsResolver, WebhookDeliveryEngine, WebhookDispatchMetrics,
-    WebhookRetryPolicy,
+    EmailDeliveryEngine, EmailDispatchMetrics, OutboxEventRecord, OutboxFailureDisposition,
+    PgEmailNotificationRepository, PgOutboxRepository, PgWebhookDeliveryRepository,
+    PinnedHttp1Transport, ProductionEmailTransportRouter, SystemDnsResolver, WebhookDeliveryEngine,
+    WebhookDispatchMetrics, WebhookRetryPolicy,
 };
 use ferqora_foundation::{DbPoolConfig, DomainError, RequestId};
 use ferqora_inventory::PgInventoryRepository;
@@ -243,6 +244,8 @@ pub struct WorkerTickMetrics {
     pub tombstone_suppressed_events: usize,
     pub webhook_deliveries_enqueued: usize,
     pub webhook_dispatch: WebhookDispatchMetrics,
+    pub email_deliveries_enqueued: usize,
+    pub email_dispatch: EmailDispatchMetrics,
 }
 
 pub struct WorkerEngine {
@@ -250,6 +253,7 @@ pub struct WorkerEngine {
     batch_size: u32,
     handler: Arc<dyn OutboxEventHandler>,
     webhook_engine: Option<Arc<WebhookDeliveryEngine>>,
+    email_engine: Option<Arc<EmailDeliveryEngine>>,
 }
 
 impl WorkerEngine {
@@ -260,6 +264,7 @@ impl WorkerEngine {
             batch_size,
             handler,
             webhook_engine: None,
+            email_engine: None,
         }
     }
 
@@ -282,6 +287,31 @@ impl WorkerEngine {
             Arc::new(PinnedHttp1Transport),
         );
         self.webhook_engine = Some(Arc::new(engine));
+        self
+    }
+
+    /// Enables durable, AEAD-encrypted transactional email delivery on every worker tick (`M1.2`).
+    #[must_use]
+    pub fn with_email_engine(mut self, engine: Arc<EmailDeliveryEngine>) -> Self {
+        self.email_engine = Some(engine);
+        self
+    }
+
+    /// Builds a default production `EmailDeliveryEngine` using `ProductionEmailTransportRouter`.
+    #[must_use]
+    pub fn with_default_email_delivery(
+        mut self,
+        master_key: Vec<u8>,
+        key_version: u16,
+        is_production_like: bool,
+    ) -> Self {
+        let engine = EmailDeliveryEngine::new(
+            self.pool.clone(),
+            master_key,
+            key_version,
+            Arc::new(ProductionEmailTransportRouter::new(is_production_like)),
+        );
+        self.email_engine = Some(Arc::new(engine));
         self
     }
 
@@ -333,6 +363,14 @@ impl WorkerEngine {
                         PgWebhookDeliveryRepository::fanout_outbox_event_in_tx(&mut tx, event, 6)
                             .await?;
                     metrics.webhook_deliveries_enqueued += enqueued;
+                    if let Some(ref em_engine) = self.email_engine {
+                        let (mk, kv) = em_engine.master_key_and_version();
+                        let em_enqueued = PgEmailNotificationRepository::fanout_outbox_event_in_tx(
+                            &mut tx, event, mk, kv,
+                        )
+                        .await?;
+                        metrics.email_deliveries_enqueued += em_enqueued;
+                    }
                     PgOutboxRepository::mark_processed_in_tx(&mut tx, event.id).await?;
                     metrics.outbox_processed += 1;
                 }
@@ -404,6 +442,11 @@ impl WorkerEngine {
             metrics.webhook_dispatch = wh_engine.process_due_deliveries(self.batch_size).await?;
         }
 
+        // 2b. Dispatch due outbound transactional email deliveries outside any long-lived transaction
+        if let Some(ref em_engine) = self.email_engine {
+            metrics.email_dispatch = em_engine.process_due_deliveries(self.batch_size).await?;
+        }
+
         // 3. Sweep expired inventory reservations
         let released =
             PgInventoryRepository::sweep_expired_reservations(&self.pool, self.batch_size).await?;
@@ -467,7 +510,10 @@ impl WorkerEngine {
             }
 
             let metrics = self.run_tick().await?;
-            if metrics.outbox_claimed > 0 || metrics.expired_reservations_released > 0 {
+            if metrics.outbox_claimed > 0
+                || metrics.expired_reservations_released > 0
+                || metrics.email_dispatch.claimed > 0
+            {
                 tracing::info!(?metrics, "Completed worker tick");
             }
 
