@@ -179,7 +179,10 @@ async fn migration_v14_clean_install_rollback_and_v13_upgrade_preserve_zero_acti
         .expect("v1..v14 clean install");
     assert_eq!(
         applied,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+        vec![
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+            25, 26, 27, 28
+        ]
     );
 
     let (sup_cnt, active_tax_cnt, active_pay_cnt): (i64, i64, i64) = sqlx::query_as(
@@ -202,6 +205,13 @@ async fn migration_v14_clean_install_rollback_and_v13_upgrade_preserve_zero_acti
 
     // 2. Rollback 0023..0014 -> re-up via MigrationRunner
     for down_sql in [
+        include_str!(
+            "../../../db/migrations/0028_wave3_enterprise_sso_scim_einvoicing_siem.down.sql"
+        ),
+        include_str!("../../../db/migrations/0027_wave3_pos_channel.down.sql"),
+        include_str!("../../../db/migrations/0026_wave3_wasm_policy_hooks.down.sql"),
+        include_str!("../../../db/migrations/0025_wave3_composite_products_bundles.down.sql"),
+        include_str!("../../../db/migrations/0024_wave3_b2b_organizations_quotes.down.sql"),
         include_str!("../../../db/migrations/0023_wave2_analytics_and_extended_adapters.down.sql"),
         include_str!("../../../db/migrations/0022_wave2_gift_cards_credit_bulk_jobs.down.sql"),
         include_str!("../../../db/migrations/0021_wave2_inventory_routing.down.sql"),
@@ -277,7 +287,10 @@ async fn migration_v14_clean_install_rollback_and_v13_upgrade_preserve_zero_acti
     let upgraded = MigrationRunner::run_pending_migrations(&pool)
         .await
         .expect("v13 -> v16 live upgrade");
-    assert_eq!(upgraded, vec![14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
+    assert_eq!(
+        upgraded,
+        vec![14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
+    );
 
     let (presentment_ccy, tax_minor): (Option<String>, i64) =
         sqlx::query_as("SELECT trim(presentment_currency), tax_minor FROM orders WHERE id = $1")

@@ -1,4 +1,4 @@
-name: FERQORA CI — Contracts, Rust Core, PG16 v1..v23, SDKs, Frontends, Containers & Full E2E
+name: FERQORA CI — Contracts, Rust Core, PG16 v1..v28, SDKs, Frontends, Containers & Full E2E
 
 on:
   pull_request:
@@ -59,7 +59,7 @@ jobs:
           echo "DCO_SIGN_OFF_VERIFIED: all PR commits contain Signed-off-by trailers"
       - name: Validate Workflow Security & Action SHA Pinning
         run: python3 scripts/validate_workflows.py
-      - name: Validate Schema Migration v1..v23 & CI E2E Coverage Consistency
+      - name: Validate Schema Migration v1..v28 & CI E2E Coverage Consistency
         run: python3 tests/contract/validate_migrations.py
       - name: Verify P5-12G Owner Approval Projection Provenance (Offline SQL Integrity)
         run: python3 scripts/verify_owner_approval_projection.py
@@ -164,7 +164,7 @@ jobs:
         run: npx vitest run src/test/stripe-payment.test.tsx
 
   rust-and-postgres-invariants:
-    name: PG16 Migrations (v1..v23), Rustfmt, Clippy, Workspace & P5-05 Stripe Local Tests
+    name: PG16 Migrations (v1..v28), Rustfmt, Clippy, Workspace & P5-05 Stripe Local Tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -195,32 +195,32 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
-      - name: Migration v1..v23 Deterministic Forward / Down / Forward & Schema v23 Assertions
+      - name: Migration v1..v28 Deterministic Forward / Down / Forward & Schema v28 Assertions
         run: |
           set -euo pipefail
-          EXPECTED_SCHEMA_VERSION=23
+          EXPECTED_SCHEMA_VERSION=28
           UP_FILES="$(LC_ALL=C ls -1 db/migrations/*.up.sql)"
           DOWN_FILES="$(LC_ALL=C ls -1r db/migrations/*.down.sql)"
 
-          echo "=== Forward pass 1 (v1..v23) ==="
+          echo "=== Forward pass 1 (v1..v28) ==="
           for m in $UP_FILES; do
             echo "Applying UP: $m"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$m"
           done
 
-          echo "=== Rollback pass (v23..v1) ==="
+          echo "=== Rollback pass (v28..v1) ==="
           for m in $DOWN_FILES; do
             echo "Applying DOWN: $m"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$m"
           done
 
-          echo "=== Forward pass 2 (v1..v23) ==="
+          echo "=== Forward pass 2 (v1..v28) ==="
           for m in $UP_FILES; do
             echo "Re-applying UP: $m"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$m"
           done
 
-          echo "=== Assert latest schema version == 23, migration 0011..0023 Global Invariants ==="
+          echo "=== Assert latest schema version == 28, migration 0011..0028 Global Invariants ==="
           ACTUAL_MAX="$(psql "$DATABASE_URL" -Atc "SELECT MAX(version) FROM schema_version;")"
           ACTUAL_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM schema_version;")"
           test "$ACTUAL_MAX" = "$EXPECTED_SCHEMA_VERSION"
@@ -299,12 +299,12 @@ jobs:
           test "$EMAIL_DEL_TBL" = "email_deliveries"
           ONB_TBL="$(psql "$DATABASE_URL" -Atc "SELECT to_regclass('public.store_onboarding_states');")"
           test "$ONB_TBL" = "store_onboarding_states"
-          # Assert Wave 2 migrations 0020..0023 created visual layouts, routing, gift cards, bulk jobs, analytics & extended adapters
-          for tbl in theme_page_layouts theme_layout_revisions inventory_routing_policies order_fulfillment_splits gift_cards gift_card_transactions customer_store_credit_ledgers bulk_import_export_jobs analytics_daily_store_metrics analytics_cohort_retention analytics_checkout_funnel store_adapter_configs; do
+          # Assert Wave 2 & Wave 3 migrations 0020..0028 created layouts, routing, gift cards, bulk jobs, analytics, adapters, B2B, bundles, WASM hooks, POS, SSO/SCIM/e-invoice/SIEM
+          for tbl in theme_page_layouts theme_layout_revisions inventory_routing_policies order_fulfillment_splits gift_cards gift_card_transactions customer_store_credit_ledgers bulk_import_export_jobs analytics_daily_store_metrics analytics_cohort_retention analytics_checkout_funnel store_adapter_configs b2b_organizations b2b_organization_members b2b_quotes b2b_quote_lines product_bundles product_bundle_components wasm_policy_hooks wasm_policy_executions pos_registers pos_shifts pos_offline_transactions enterprise_sso_providers scim_directory_users einvoice_submissions siem_sink_configs; do
             TBL_RES="$(psql "$DATABASE_URL" -Atc "SELECT to_regclass('public.' || '$tbl');")"
             test "$TBL_RES" = "$tbl"
           done
-          echo "PG16_MIGRATION_V1_TO_V23_VERIFIED: max_version=$ACTUAL_MAX count=$ACTUAL_CNT active_currencies=$CCY_CNT active_countries=$GEO_CNT subdivisions=$SUB_CNT supported_countries=$SUP_CNT active_tax_jurisdictions=$TAX_ACTIVE_CNT active_payment_providers=$PAY_ACTIVE_CNT active_residency_regions=$RESIDENCY_APPROVED_CNT seeded_translations=$FAKE_TRANS_CNT active_fx_providers=$FX_ACTIVE_CNT seeded_fx_rates=$FX_SEEDED_RATES_CNT owner_approvals=$OA_SEEDED_CNT verified_country_gates=$VERIFIED_GATES_CNT auth_not_authorized=$AUTH_NOT_AUTH_CNT"
+          echo "PG16_MIGRATION_V1_TO_V28_VERIFIED: max_version=$ACTUAL_MAX count=$ACTUAL_CNT active_currencies=$CCY_CNT active_countries=$GEO_CNT subdivisions=$SUB_CNT supported_countries=$SUP_CNT active_tax_jurisdictions=$TAX_ACTIVE_CNT active_payment_providers=$PAY_ACTIVE_CNT active_residency_regions=$RESIDENCY_APPROVED_CNT seeded_translations=$FAKE_TRANS_CNT active_fx_providers=$FX_ACTIVE_CNT seeded_fx_rates=$FX_SEEDED_RATES_CNT owner_approvals=$OA_SEEDED_CNT verified_country_gates=$VERIFIED_GATES_CNT auth_not_authorized=$AUTH_NOT_AUTH_CNT"
       - name: Cargo Format Check
         run: cargo fmt --all -- --check
       - name: Cargo Clippy Lint (Warnings Denied)

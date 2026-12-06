@@ -110,6 +110,11 @@ const Wave2WorkspacePage = lazy(() =>
     default: m.Wave2WorkspacePage,
   }))
 );
+const Wave3EnterprisePage = lazy(() =>
+  import('../features/wave3/Wave3EnterprisePage').then((m) => ({
+    default: m.Wave3EnterprisePage,
+  }))
+);
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -366,6 +371,16 @@ export const AppRouter: React.FC = () => (
           <Suspense fallback={<LoadingSkeleton rows={4} />}>
             <RequirePermission permission="store.read">
               <Wave2WorkspacePage />
+            </RequirePermission>
+          </Suspense>
+        }
+      />
+      <Route
+        path="enterprise/v2-0"
+        element={
+          <Suspense fallback={<LoadingSkeleton rows={4} />}>
+            <RequirePermission permission="store.read">
+              <Wave3EnterprisePage />
             </RequirePermission>
           </Suspense>
         }

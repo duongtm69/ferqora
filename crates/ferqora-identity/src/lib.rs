@@ -29,6 +29,9 @@ use uuid::Uuid;
 type HmacSha256 = Hmac<Sha256>;
 type HmacSha1 = Hmac<Sha1>;
 
+pub mod enterprise_sso;
+pub use enterprise_sso::*;
+
 /// All permission scopes defined in `docs/11-permissions-and-isolation.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum PermissionScope {

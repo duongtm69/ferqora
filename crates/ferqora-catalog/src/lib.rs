@@ -4,7 +4,9 @@
 //! - Tables: `products`, `product_variants`, `product_options`, `variant_option_values`, `categories`, `product_categories`, `product_media`, `attribute_definitions`, `attribute_values`
 //! - Allowed internal crate dependencies: `L0`, `ferqora-store`
 
+pub mod bundles;
 pub mod localization_repo;
+pub use bundles::*;
 pub use localization_repo::{
     CatalogTranslationRecord, ImportCatalogTranslationsResult, PgCatalogLocalizationRepository,
     PublishedLocalizedSlugEntry, UpsertCatalogTranslationInput, UpsertVariantCustomsMetadataInput,

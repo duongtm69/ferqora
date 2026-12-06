@@ -1813,6 +1813,341 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/StoreAdapterConfigView' }
 
+  /admin/b2b/organizations:
+    get:
+      operationId: adminListB2bOrganizations
+      tags: [AdminCustomers]
+      summary: List B2B organizations and net payment credit utilization
+      security: [{ adminBearer: [] }]
+      responses:
+        '200':
+          description: Organization list
+          content:
+            application/json:
+              schema: { type: object }
+    post:
+      operationId: adminCreateB2bOrganization
+      tags: [AdminCustomers]
+      summary: Create B2B organization with payment terms and credit limit
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201':
+          description: Created B2B organization
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/b2b/organizations/{organization_id}/members:
+    post:
+      operationId: adminAddB2bMember
+      tags: [AdminCustomers]
+      summary: Add or update buyer/approver/admin member on a B2B organization
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: organization_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201':
+          description: Added B2B organization member
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/b2b/quotes:
+    post:
+      operationId: adminCreateB2bQuote
+      tags: [AdminOrders]
+      summary: Create B2B quote with negotiated line pricing
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201':
+          description: Created B2B quote
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/b2b/quotes/{quote_id}/convert:
+    post:
+      operationId: adminConvertB2bQuote
+      tags: [AdminOrders]
+      summary: Approve B2B quote, enforce net-terms credit limit, and convert to order
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: quote_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Converted B2B quote
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/catalog/bundles:
+    get:
+      operationId: adminListBundles
+      tags: [AdminCatalog]
+      summary: List composite bundle products and component BOMs
+      security: [{ adminBearer: [] }]
+      responses:
+        '200':
+          description: Bundle list
+          content:
+            application/json:
+              schema: { type: object }
+    put:
+      operationId: adminUpsertBundle
+      tags: [AdminCatalog]
+      summary: Create or update composite product bundle BOM
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Upserted bundle
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/inventory/bundles/reserve:
+    post:
+      operationId: adminReserveBundleInventory
+      tags: [AdminInventory]
+      summary: Atomically lock and reserve component inventory for a composite bundle
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Component reservations
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/extensions/wasm-hooks:
+    post:
+      operationId: adminRegisterWasmHook
+      tags: [AdminApps]
+      summary: Register SHA-256 verified sandboxed WASM policy hook module
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201':
+          description: Registered WASM policy hook
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/extensions/wasm-hooks/{hook_id}/execute:
+    post:
+      operationId: adminExecuteWasmHook
+      tags: [AdminApps]
+      summary: Execute WASM policy hook under fuel and 50ms budget
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: hook_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Execution telemetry and policy verdict
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/pos/registers:
+    post:
+      operationId: adminCreatePosRegister
+      tags: [AdminOrders]
+      summary: Create POS register linked to an inventory location
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201':
+          description: Created POS register
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/pos/shifts:
+    post:
+      operationId: adminOpenPosShift
+      tags: [AdminOrders]
+      summary: Open POS register shift with opening cash float
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201':
+          description: Opened POS shift
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/pos/shifts/{shift_id}/offline-sync:
+    post:
+      operationId: adminSyncPosOffline
+      tags: [AdminOrders]
+      summary: Idempotently sync offline POS transactions to an open shift
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: shift_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Offline sync summary and updated shift totals
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/pos/shifts/{shift_id}/close:
+    post:
+      operationId: adminClosePosShift
+      tags: [AdminOrders]
+      summary: Close POS shift with counted cash drawer reconciliation
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: shift_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Closed POS shift variance report
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/enterprise/sso-providers:
+    put:
+      operationId: adminUpsertSsoProvider
+      tags: [AdminStore]
+      summary: Configure FQMF2 encrypted OIDC/SAML enterprise SSO provider (requires Step-Up MFA)
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Redacted SSO provider view
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/enterprise/scim/users:
+    post:
+      operationId: adminScimUpsertUser
+      tags: [AdminStore]
+      summary: SCIM 2.0 user provisioning and instant session revocation on deactivation
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Provisioned or deactivated SCIM user
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/tax/einvoices:
+    post:
+      operationId: adminIssueEInvoice
+      tags: [AdminTaxes]
+      summary: Generate and validate VN Decree 70 or EU Peppol UBL 2.1 e-invoice
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201':
+          description: Validated e-invoice submission
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/enterprise/siem/sinks/{sink_kind}:
+    put:
+      operationId: adminUpsertSiemSink
+      tags: [AdminStore]
+      summary: Configure FQMF2 encrypted SIEM audit log sink (requires Step-Up MFA)
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { name: sink_kind, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Redacted SIEM sink config
+          content:
+            application/json:
+              schema: { type: object }
+
+  /admin/enterprise/siem/audit-export:
+    get:
+      operationId: adminExportSiemAuditNdjson
+      tags: [AdminStore]
+      summary: Export scrubbed audit log events in NDJSON format
+      security: [{ adminBearer: [] }]
+      responses:
+        '200':
+          description: NDJSON audit log stream
+          content:
+            application/x-ndjson:
+              schema: { type: string }
+
   /admin/orders/{order_id}/refunds:
     post:
       operationId: adminCreateRefund

@@ -5,9 +5,11 @@
 //! - Tables: `customers`, `customer_addresses`, `customer_consents`, `privacy_*`
 //! - Allowed internal crate dependencies: `L0`, `ferqora-store`, `ferqora-identity`
 
+pub mod b2b;
 pub mod privacy_governance;
 pub mod store_credit;
 
+pub use b2b::*;
 pub use store_credit::*;
 
 pub use privacy_governance::{

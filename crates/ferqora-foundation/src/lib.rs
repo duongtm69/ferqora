@@ -1065,8 +1065,18 @@ pub const MIGRATION_0022_UP_SQL: &str =
     include_str!("../../../db/migrations/0022_wave2_gift_cards_credit_bulk_jobs.up.sql");
 pub const MIGRATION_0023_UP_SQL: &str =
     include_str!("../../../db/migrations/0023_wave2_analytics_and_extended_adapters.up.sql");
+pub const MIGRATION_0024_UP_SQL: &str =
+    include_str!("../../../db/migrations/0024_wave3_b2b_organizations_quotes.up.sql");
+pub const MIGRATION_0025_UP_SQL: &str =
+    include_str!("../../../db/migrations/0025_wave3_composite_products_bundles.up.sql");
+pub const MIGRATION_0026_UP_SQL: &str =
+    include_str!("../../../db/migrations/0026_wave3_wasm_policy_hooks.up.sql");
+pub const MIGRATION_0027_UP_SQL: &str =
+    include_str!("../../../db/migrations/0027_wave3_pos_channel.up.sql");
+pub const MIGRATION_0028_UP_SQL: &str =
+    include_str!("../../../db/migrations/0028_wave3_enterprise_sso_scim_einvoicing_siem.up.sql");
 
-pub const LATEST_SCHEMA_VERSION: i64 = 23;
+pub const LATEST_SCHEMA_VERSION: i64 = 28;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppliedMigration {
@@ -1239,6 +1249,38 @@ impl MigrationRunner {
                 MIGRATION_0023_UP_SQL,
                 hex::encode(Sha256::digest(
                     b"0023_wave2_analytics_and_extended_adapters_v1",
+                )),
+            ),
+            (
+                24,
+                "0024_wave3_b2b_organizations_quotes",
+                MIGRATION_0024_UP_SQL,
+                hex::encode(Sha256::digest(b"0024_wave3_b2b_organizations_quotes_v1")),
+            ),
+            (
+                25,
+                "0025_wave3_composite_products_bundles",
+                MIGRATION_0025_UP_SQL,
+                hex::encode(Sha256::digest(b"0025_wave3_composite_products_bundles_v1")),
+            ),
+            (
+                26,
+                "0026_wave3_wasm_policy_hooks",
+                MIGRATION_0026_UP_SQL,
+                hex::encode(Sha256::digest(b"0026_wave3_wasm_policy_hooks_v1")),
+            ),
+            (
+                27,
+                "0027_wave3_pos_channel",
+                MIGRATION_0027_UP_SQL,
+                hex::encode(Sha256::digest(b"0027_wave3_pos_channel_v1")),
+            ),
+            (
+                28,
+                "0028_wave3_enterprise_sso_scim_einvoicing_siem",
+                MIGRATION_0028_UP_SQL,
+                hex::encode(Sha256::digest(
+                    b"0028_wave3_enterprise_sso_scim_einvoicing_siem_v1",
                 )),
             ),
         ]

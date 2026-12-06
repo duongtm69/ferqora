@@ -15,7 +15,9 @@ use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 pub mod analytics;
+pub mod siem;
 pub use analytics::*;
+pub use siem::*;
 
 /// Wraps sensitive strings (master keys, session secrets, database passwords, API tokens)
 /// so they can NEVER be accidentally printed in `Debug`, `Display`, or JSON logs.

@@ -206,7 +206,7 @@ def main() -> int:
             "FERQORA_BOOTSTRAP_ADMIN_PASSWORD": ADMIN_PASS,
         }
         mig_out = json.loads(run_cmd([str(ferqora_bin), "migrate", "--json"], env=env).stdout)
-        assert mig_out["current_schema_version"] == 23
+        assert mig_out["current_schema_version"] == 28
         ok("E2E-12E-01", f"Schema v1..v16 migrated cleanly in disposable PG16 DB {db_name}")
 
         # 2. Bootstrap store + owner + MFA secret + publishable key

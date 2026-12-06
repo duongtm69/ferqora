@@ -20,6 +20,7 @@ ferqora-content.workspace = true
 ferqora-extension.workspace = true
 ferqora-foundation.workspace = true
 ferqora-identity.workspace = true
+ferqora-migrator.workspace = true
 ferqora-observability.workspace = true
 ferqora-store.workspace = true
 hex.workspace = true

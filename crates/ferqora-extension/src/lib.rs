@@ -43,6 +43,8 @@ use uuid::Uuid;
 
 pub mod adapters;
 pub mod bulk_jobs;
+pub mod wasm_sandbox;
+pub use wasm_sandbox::*;
 pub mod email;
 pub use adapters::*;
 pub use bulk_jobs::*;

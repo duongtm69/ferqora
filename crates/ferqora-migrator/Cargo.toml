@@ -1,0 +1,19 @@
+[package]
+name = "ferqora-migrator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "FERQORA Shopify & Magento 2 high-volume idempotent commerce data migrator (Wave 3 M3.5)"
+
+[lints]
+workspace = true
+
+[dependencies]
+ferqora-foundation.workspace = true
+ferqora-observability.workspace = true
+ferqora-store.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+uuid.workspace = true

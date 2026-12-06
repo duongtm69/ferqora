@@ -19,7 +19,9 @@ use sha2::{Digest, Sha256};
 use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
+pub mod einvoicing;
 pub mod global_tax;
+pub use einvoicing::*;
 
 pub use global_tax::{
     allocate_refund_tax_pro_rata, validate_jurisdiction_activation,
