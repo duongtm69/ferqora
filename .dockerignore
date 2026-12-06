@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+!.env.example
+!**/.env.example
+target
+**/node_modules
+apps/admin/dist
+apps/storefront/dist
+packages/sdk-ts/dist
+reports
+*.tsbuildinfo
+*.dump
+*.sha256
+*.pem
+*.key
+.DS_Store

@@ -1,0 +1,21 @@
+{
+  "id": "com.example.ferqora-order-notifier",
+  "name": "FERQORA Starter Order Notifier",
+  "version": "1.0.0",
+  "sdk": "^1.0.0",
+  "homepage_url": "https://example.com/apps/ferqora-order-notifier",
+  "webhook_target_url": "https://webhooks.example.com/ferqora/events",
+  "permissions": [
+    "orders.read"
+  ],
+  "subscriptions": [
+    "order.placed.v1",
+    "payment.captured.v1"
+  ],
+  "admin_navigation": [
+    {
+      "title": "Order Notifier",
+      "path": "/apps/com.example.ferqora-order-notifier"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+[package]
+name = "ferqora-worker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "ferqora_worker"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ferqora-worker"
+path = "src/main.rs"
+
+[dependencies]
+ferqora-extension.workspace = true
+ferqora-foundation.workspace = true
+ferqora-inventory.workspace = true
+ferqora-observability.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+chrono.workspace = true
+ferqora-store.workspace = true
+uuid.workspace = true

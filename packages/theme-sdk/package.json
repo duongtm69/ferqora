@@ -1,0 +1,35 @@
+{
+  "name": "@ferqora/theme-sdk",
+  "version": "1.1.0",
+  "description": "Typed Theme Manifest, JSON Schemas, Declarative Configuration Validator & ETag Packager for FERQORA Storefront Themes",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist/**",
+    "schemas/**",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./schemas/theme-manifest.v1.schema.json": "./schemas/theme-manifest.v1.schema.json",
+    "./schemas/theme-config.v1.schema.json": "./schemas/theme-config.v1.schema.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --project tsconfig.json",
+    "build": "tsc --project tsconfig.json",
+    "pretest": "npm run build",
+    "test": "node --test ./test/theme-sdk.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}

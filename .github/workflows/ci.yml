@@ -1,0 +1,661 @@
+name: FERQORA CI — Contracts, Rust Core, PG16 v1..v18, SDKs, Frontends, Containers & Full E2E
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'feat/**']
+  workflow_dispatch:
+  schedule:
+    # Weekly automated security, dependency & container scan (Monday 04:00 UTC)
+    - cron: '0 4 * * 1'
+
+# Deny-all default; each job grants strictly the minimum permission it requires.
+permissions: {}
+
+concurrency:
+  group: ferqora-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  contracts-security-sdks:
+    name: Workflows, Secrets, Migrations/CI Consistency, DAG/MSRV/License, OpenAPI, Schemas, SDKs & Starters
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Install Python Contract Validator Dependencies
+        run: python3 -m pip install --no-cache-dir pyyaml==6.0.2
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+      - name: Verify DCO 1.1 Sign-Off on Pull Request Commits
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for sha in $(git rev-list --no-merges "${PR_BASE_SHA}..${PR_HEAD_SHA}"); do
+            if ! git log -1 --format=%B "$sha" | grep -qE '^Signed-off-by: .+ <.+@.+>$'; then
+              echo "FAIL: commit $sha is missing a DCO 1.1 'Signed-off-by: Name <email>' trailer (use 'git commit -s')" >&2
+              missing=1
+            fi
+          done
+          test "$missing" -eq 0
+          echo "DCO_SIGN_OFF_VERIFIED: all PR commits contain Signed-off-by trailers"
+      - name: Validate Workflow Security & Action SHA Pinning
+        run: python3 scripts/validate_workflows.py
+      - name: Validate Schema Migration v1..v18 & CI E2E Coverage Consistency
+        run: python3 tests/contract/validate_migrations.py
+      - name: Verify P5-12G Owner Approval Projection Provenance (Offline SQL Integrity)
+        run: python3 scripts/verify_owner_approval_projection.py
+      - name: Validate ISO 4217 Currency Registry Cross-Layer Parity (JSON/Rust/TS/SQL)
+        run: python3 scripts/sync_iso4217_registry.py --check
+      - name: Validate ISO 3166 Geography Registry Cross-Layer Parity (JSON/Rust/TS/SQL)
+        run: python3 scripts/sync_iso3166_registry.py --check
+      - name: Scan Tracked Repository Files for Secrets
+        run: python3 tests/contract/validate_secrets.py
+      - name: Validate L0-L4 Dependency DAG, MSRV 1.89.0 & Zero-Copyleft Policy
+        run: python3 tests/contract/validate_dag.py
+      - name: Validate OpenAPI 3.1 Contract & 100% Axum Parity
+        run: python3 tests/contract/validate_openapi.py
+      - name: Validate Theme/Extension Schemas & WCAG 2.2 AA Contrast Tokens
+        run: python3 tests/contract/validate_schemas.py
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Compile & Test @ferqora/sdk
+        working-directory: packages/sdk-ts
+        run: |
+          npx --yes --package=typescript tsc --project tsconfig.json
+          node --test ./test/contract.test.mjs
+      - name: Compile & Test @ferqora/theme-sdk
+        working-directory: packages/theme-sdk
+        run: |
+          npx --yes --package=typescript tsc --project tsconfig.json
+          node --test ./test/theme-sdk.test.mjs
+      - name: Compile & Test @ferqora/extension-sdk
+        working-directory: packages/extension-sdk
+        run: |
+          npx --yes --package=typescript tsc --project tsconfig.json
+          node --test ./test/extension-sdk.test.mjs
+      - name: Test Legacy External Extension Starter
+        working-directory: examples/extensions/starter-app
+        run: node --test ./test/starter-app.test.mjs
+      - name: Test Release Artifact Generation, Determinism & Verification Guards
+        run: python3 tests/contract/test_release_verification.py
+      - name: Test P5-11A Synthetic Release Signing, Provenance & Rekor Security Suite (Offline Synthetic Only)
+        run: python3 tests/contract/test_release_signing_security.py
+      - name: Test P5-11B Independent Adversarial Cryptographic, Archive & OIDC Workflow Security Suite
+        run: python3 tests/contract/test_release_signing_adversarial.py
+      - name: Validate Container Reproducibility, Base-Image Lockfile & APK Pinning (P5-13A)
+        run: python3 tests/contract/validate_container_reproducibility.py
+      - name: Test APK Immutable Mirror & Repository Isolation Contracts (Offline Local Only)
+        run: python3 tests/contract/test_apk_reproducibility_remediation.py
+      - name: Test Offline Multi-Arch OCI Collector Fixtures (P5-13B-A5-R3/R4, Zero DB Download)
+        run: python3 tests/contract/test_oci_collector_fixtures.py
+      - name: Test Encrypted Off-Host Backup Envelope & DR Health Readiness (A3 Local Prep)
+        run: python3 tests/contract/test_backup_encryption_and_dr_readiness.py
+
+  rust-msrv-check:
+    name: MSRV 1.89.0 Workspace Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: '1.89.0'
+      - name: Check Full Workspace Compiles on MSRV 1.89.0
+        run: cargo check --workspace --all-targets --locked
+
+  frontend-apps:
+    name: Admin & Storefront Lint, Typecheck, Stripe Element Tests & Production Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Compile @ferqora/sdk
+        working-directory: packages/sdk-ts
+        run: npx --yes --package=typescript tsc --project tsconfig.json
+      - name: Admin Dashboard Lint, Typecheck, Unit Tests & Build
+        working-directory: apps/admin
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Responsive Storefront Lint, Typecheck, Unit Tests & Build
+        working-directory: apps/storefront
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Verify P5-05 Storefront Stripe Payment Element & Redirect Reconciliation Tests (Local Vitest)
+        working-directory: apps/storefront
+        run: npx vitest run src/test/stripe-payment.test.tsx
+
+  rust-and-postgres-invariants:
+    name: PG16 Migrations (v1..v18), Rustfmt, Clippy, Workspace & P5-05 Stripe Local Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:16bc17c64a573ef34162af9298258d1aec548232985b33ed7b1eac33ba35c229
+        env:
+          POSTGRES_USER: ferqora
+          POSTGRES_PASSWORD: ferqora_dev_only
+          POSTGRES_DB: ferqora_test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://ferqora:ferqora_dev_only@localhost:55432/ferqora_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL 16 Client
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - name: Migration v1..v18 Deterministic Forward / Down / Forward & Schema v18 Assertions
+        run: |
+          set -euo pipefail
+          EXPECTED_SCHEMA_VERSION=18
+          UP_FILES="$(LC_ALL=C ls -1 db/migrations/*.up.sql)"
+          DOWN_FILES="$(LC_ALL=C ls -1r db/migrations/*.down.sql)"
+
+          echo "=== Forward pass 1 (v1..v18) ==="
+          for m in $UP_FILES; do
+            echo "Applying UP: $m"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$m"
+          done
+
+          echo "=== Rollback pass (v18..v1) ==="
+          for m in $DOWN_FILES; do
+            echo "Applying DOWN: $m"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$m"
+          done
+
+          echo "=== Forward pass 2 (v1..v18) ==="
+          for m in $UP_FILES; do
+            echo "Re-applying UP: $m"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$m"
+          done
+
+          echo "=== Assert latest schema version == 18, migration 0011..0018 Global Invariants ==="
+          ACTUAL_MAX="$(psql "$DATABASE_URL" -Atc "SELECT MAX(version) FROM schema_version;")"
+          ACTUAL_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM schema_version;")"
+          test "$ACTUAL_MAX" = "$EXPECTED_SCHEMA_VERSION"
+          test "$ACTUAL_CNT" = "$EXPECTED_SCHEMA_VERSION"
+
+          # Assert migration 0011 created store_stripe_configs & Stripe reconciliation columns
+          STRIPE_TBL="$(psql "$DATABASE_URL" -Atc "SELECT to_regclass('public.store_stripe_configs');")"
+          test "$STRIPE_TBL" = "store_stripe_configs"
+          STRIPE_COLS="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = 'store_stripe_configs' AND column_name IN ('secret_key_ciphertext','webhook_secret_ciphertext','previous_webhook_secret_ciphertext','mode','status','capture_method');")"
+          test "$STRIPE_COLS" = "6"
+          PI_COLS="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = 'payment_intents' AND column_name IN ('provider_mode','stripe_request_id','stripe_charge_id','last_reconciled_at');")"
+          test "$PI_COLS" = "4"
+          REFUND_COLS="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = 'payment_refunds' AND column_name IN ('stripe_request_id','reconciliation_status','provider_error_code');")"
+          test "$REFUND_COLS" = "3"
+
+          # Assert migration 0012 seeded all 155 active ISO 4217 commerce currencies with lifecycle columns
+          CCY_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM currencies WHERE status = 'active' AND active = true;")"
+          test "$CCY_CNT" = "155"
+          CCY_COLS="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = 'currencies' AND column_name IN ('status','category','non_decimal_subunit','dataset_version','updated_at');")"
+          test "$CCY_COLS" = "5"
+
+          # Assert migration 0013 seeded 249 active countries, ISO 3166-2 subdivisions & 0 SUPPORTED countries
+          GEO_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM countries WHERE lifecycle_status = 'officially_assigned';")"
+          test "$GEO_CNT" = "249"
+          SUB_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM country_subdivisions;")"
+          test "$SUB_CNT" -ge 5000
+          SUP_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM platform_country_readiness WHERE readiness_state = 'supported';")"
+          test "$SUP_CNT" = "0"
+
+          # Assert migration 0014 created global tax & payment governance tables with 0 active jurisdictions / providers
+          TAX_GOV_TBL="$(psql "$DATABASE_URL" -Atc "SELECT to_regclass('public.tax_jurisdiction_configs');")"
+          test "$TAX_GOV_TBL" = "tax_jurisdiction_configs"
+          PAY_GOV_TBL="$(psql "$DATABASE_URL" -Atc "SELECT to_regclass('public.payment_provider_configs');")"
+          test "$PAY_GOV_TBL" = "payment_provider_configs"
+          TAX_ACTIVE_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM tax_jurisdiction_configs WHERE status = 'active';")"
+          test "$TAX_ACTIVE_CNT" = "0"
+          PAY_ACTIVE_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM payment_provider_configs WHERE lifecycle_state = 'active';")"
+          test "$PAY_ACTIVE_CNT" = "0"
+
+          # Assert migration 0015 created global privacy governance tables with 0 approved residency regions & 0 seeded consents
+          DSAR_TBL="$(psql "$DATABASE_URL" -Atc "SELECT to_regclass('public.privacy_dsar_requests');")"
+          test "$DSAR_TBL" = "privacy_dsar_requests"
+          RESIDENCY_APPROVED_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM privacy_data_region_policies WHERE transfer_status = 'approved';")"
+          test "$RESIDENCY_APPROVED_CNT" = "0"
+          SEEDED_RETENTION_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM privacy_retention_policies;")"
+          test "$SEEDED_RETENTION_CNT" = "0"
+          # Assert migration 0016 created localization tables with 0 fake approved translations
+          CAT_TRANS_TBL="$(psql "$DATABASE_URL" -Atc "SELECT to_regclass('public.catalog_translations');")"
+          test "$CAT_TRANS_TBL" = "catalog_translations"
+          FAKE_TRANS_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM catalog_translations;")"
+          test "$FAKE_TRANS_CNT" = "0"
+          # Assert migration 0017 created FX tables with 0 active FX providers & 0 seeded production FX rates
+          FX_PROV_TBL="$(psql "$DATABASE_URL" -Atc "SELECT to_regclass('public.fx_provider_configs');")"
+          test "$FX_PROV_TBL" = "fx_provider_configs"
+          FX_ACTIVE_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM fx_provider_configs WHERE lifecycle_state = 'active';")"
+          test "$FX_ACTIVE_CNT" = "0"
+          FX_SEEDED_RATES_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM fx_rate_observations;")"
+          test "$FX_SEEDED_RATES_CNT" = "0"
+          # Assert migration 0018 created exactly 3 readiness evidence ledger tables with 0 verified country gates & 16 factual owner approval projections
+          OA_TBL="$(psql "$DATABASE_URL" -Atc "SELECT to_regclass('public.owner_approval_records');")"
+          test "$OA_TBL" = "owner_approval_records"
+          EV_TBL="$(psql "$DATABASE_URL" -Atc "SELECT to_regclass('public.readiness_evidence_records');")"
+          test "$EV_TBL" = "readiness_evidence_records"
+          EA_TBL="$(psql "$DATABASE_URL" -Atc "SELECT to_regclass('public.readiness_evidence_audits');")"
+          test "$EA_TBL" = "readiness_evidence_audits"
+          OA_SEEDED_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM owner_approval_records;")"
+          test "$OA_SEEDED_CNT" = "16"
+          VERIFIED_GATES_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM readiness_evidence_records WHERE gate_id IS NOT NULL AND status = 'verified';")"
+          test "$VERIFIED_GATES_CNT" = "0"
+          AUTH_NOT_AUTH_CNT="$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM owner_approval_records WHERE auth_id IS NOT NULL AND status = 'not_authorized';")"
+          test "$AUTH_NOT_AUTH_CNT" = "9"
+          echo "PG16_MIGRATION_V1_TO_V18_VERIFIED: max_version=$ACTUAL_MAX count=$ACTUAL_CNT active_currencies=$CCY_CNT active_countries=$GEO_CNT subdivisions=$SUB_CNT supported_countries=$SUP_CNT active_tax_jurisdictions=$TAX_ACTIVE_CNT active_payment_providers=$PAY_ACTIVE_CNT active_residency_regions=$RESIDENCY_APPROVED_CNT seeded_translations=$FAKE_TRANS_CNT active_fx_providers=$FX_ACTIVE_CNT seeded_fx_rates=$FX_SEEDED_RATES_CNT owner_approvals=$OA_SEEDED_CNT verified_country_gates=$VERIFIED_GATES_CNT auth_not_authorized=$AUTH_NOT_AUTH_CNT"
+      - name: Cargo Format Check
+        run: cargo fmt --all -- --check
+      - name: Cargo Clippy Lint (Warnings Denied)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Execute Full Rust Workspace Tests (API, Worker, CLI, Domain Crates)
+        run: cargo test --workspace --locked -- --test-threads=1
+      - name: Explicit P5-05 / P5-10C Credential-Free Stripe Local Mock, Integrity & Offline Fail-Closed Suites (LOCAL_MOCK_VERIFICATION, ZERO api.stripe.com calls)
+        env:
+          FERQORA_STRIPE_LIVE_TEST_MODE_AUTHORIZED: 'false'
+        run: |
+          cargo test -p ferqora-api --test phase5_stripe_integration --locked -- --test-threads=1 --nocapture
+          cargo test -p ferqora-api --test phase5_stripe_acceptance_local --locked -- --test-threads=1 --nocapture
+          cargo test -p ferqora-api --test phase5_stripe_live_test_mode --locked -- --test-threads=1 --nocapture
+      - name: Validate Official Theme & Extension Starters via Compiled ferqora CLI
+        run: |
+          cargo build --locked --bin ferqora
+          ./target/debug/ferqora theme validate themes/starter --json
+          ./target/debug/ferqora theme validate templates/theme-starter --json
+          ./target/debug/ferqora extension validate templates/extension-starter --json
+
+  docker-build-and-security-scan:
+    name: Production Multi-Stage Docker Builds, Compose & Trivy Container Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: vars.FERQORA_APK_REPOSITORY_BASE != ''
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate Community Edition, Dev & Pilot Compose Configurations
+        run: |
+          SYNTH_APK_MIRROR="https://apk-mirror.example.invalid/snapshots/ci-config-check"
+          APK_REPOSITORY_BASE="${SYNTH_APK_MIRROR}" POSTGRES_PASSWORD=ci_pg_pass_16chars POSTGRES_RUNTIME_USER=ferqora_app POSTGRES_RUNTIME_PASSWORD=ci_rt_pass_16chars FERQORA_MASTER_KEY=ci_master_key_32_characters_min_000 FERQORA_SESSION_SECRET=ci_session_sec_32_characters_min_000 FERQORA_STRIPE_WEBHOOK_SECRET=whsec_ci_placeholder_32_chars_00 \
+            docker compose -f deploy/compose/docker-compose.yml config --quiet
+          APK_REPOSITORY_BASE="${SYNTH_APK_MIRROR}" POSTGRES_PASSWORD=ci_pg_pass_16chars POSTGRES_RUNTIME_USER=ferqora_app POSTGRES_RUNTIME_PASSWORD=ci_rt_pass_16chars FERQORA_MASTER_KEY=ci_master_key_32_characters_min_000 FERQORA_SESSION_SECRET=ci_session_sec_32_characters_min_00 FERQORA_STRIPE_WEBHOOK_SECRET=whsec_ci_placeholder_32_chars_00 \
+            docker compose -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.dev.yml config --quiet
+          APK_REPOSITORY_BASE="${SYNTH_APK_MIRROR}" POSTGRES_PASSWORD=ci_pg_pass_16chars POSTGRES_RUNTIME_USER=ferqora_pilot_app POSTGRES_RUNTIME_PASSWORD=ci_rt_pass_16chars FERQORA_MASTER_KEY=ci_master_key_32_characters_min_000 FERQORA_SESSION_SECRET=ci_session_sec_32_characters_min_00 FERQORA_STRIPE_WEBHOOK_SECRET=whsec_ci_placeholder_32_chars_00 \
+            docker compose -f deploy/compose/docker-compose.yml -f deploy/pilot/docker-compose.pilot.yml config --quiet
+          # Negative fail-closed checks: omitting runtime DB credentials or APK_REPOSITORY_BASE MUST fail compose validation
+          if APK_REPOSITORY_BASE="${SYNTH_APK_MIRROR}" POSTGRES_PASSWORD=ci_pg_pass_16chars FERQORA_MASTER_KEY=ci_master_key_32_characters_min_000 FERQORA_SESSION_SECRET=ci_session_sec_32_characters_min_00 FERQORA_STRIPE_WEBHOOK_SECRET=whsec_ci_placeholder_32_chars_00 \
+            docker compose -f deploy/compose/docker-compose.yml config --quiet 2>/dev/null; then
+            echo "FAIL: Community Compose unexpectedly succeeded without POSTGRES_RUNTIME_USER/PASSWORD" >&2
+            exit 1
+          fi
+          if APK_REPOSITORY_BASE="${SYNTH_APK_MIRROR}" POSTGRES_PASSWORD=ci_pg_pass_16chars POSTGRES_RUNTIME_USER=ferqora_pilot_app FERQORA_MASTER_KEY=ci_master_key_32_characters_min_000 FERQORA_SESSION_SECRET=ci_session_sec_32_characters_min_00 FERQORA_STRIPE_WEBHOOK_SECRET=whsec_ci_placeholder_32_chars_00 \
+            docker compose -f deploy/compose/docker-compose.yml -f deploy/pilot/docker-compose.pilot.yml config --quiet 2>/dev/null; then
+            echo "FAIL: Pilot Compose unexpectedly succeeded with partial runtime DB credentials" >&2
+            exit 1
+          fi
+          if env -u APK_REPOSITORY_BASE POSTGRES_PASSWORD=ci_pg_pass_16chars POSTGRES_RUNTIME_USER=ferqora_app POSTGRES_RUNTIME_PASSWORD=ci_rt_pass_16chars FERQORA_MASTER_KEY=ci_master_key_32_characters_min_000 FERQORA_SESSION_SECRET=ci_session_sec_32_characters_min_00 FERQORA_STRIPE_WEBHOOK_SECRET=whsec_ci_placeholder_32_chars_00 \
+            docker compose -f deploy/compose/docker-compose.yml config --quiet 2>/dev/null; then
+            echo "FAIL: Community Compose unexpectedly succeeded with unset APK_REPOSITORY_BASE" >&2
+            exit 1
+          fi
+          if APK_REPOSITORY_BASE="" POSTGRES_PASSWORD=ci_pg_pass_16chars POSTGRES_RUNTIME_USER=ferqora_app POSTGRES_RUNTIME_PASSWORD=ci_rt_pass_16chars FERQORA_MASTER_KEY=ci_master_key_32_characters_min_000 FERQORA_SESSION_SECRET=ci_session_sec_32_characters_min_00 FERQORA_STRIPE_WEBHOOK_SECRET=whsec_ci_placeholder_32_chars_00 \
+            docker compose -f deploy/compose/docker-compose.yml config --quiet 2>/dev/null; then
+            echo "FAIL: Community Compose unexpectedly succeeded with empty APK_REPOSITORY_BASE" >&2
+            exit 1
+          fi
+      - name: Validate Base-Image Lockfile & Dockerfile Reproducibility Parity (P5-13A)
+        run: python3 tests/contract/validate_container_reproducibility.py
+      - name: Verify Explicit Immutable HTTPS APK Mirror & Official Alpine RSA Signatures (Fail-Closed)
+        env:
+          APK_REPOSITORY_BASE: ${{ vars.FERQORA_APK_REPOSITORY_BASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APK_REPOSITORY_BASE}" ]; then
+            echo "FAIL: repository variable vars.FERQORA_APK_REPOSITORY_BASE is required (no silent fallback to rolling Alpine CDN)" >&2
+            exit 1
+          fi
+          case "${APK_REPOSITORY_BASE}" in
+            https://*) ;;
+            *)
+              echo "FAIL: FERQORA_APK_REPOSITORY_BASE must use https:// scheme" >&2
+              exit 1
+              ;;
+          esac
+          if printf '%s' "${APK_REPOSITORY_BASE}" | grep -qi "dl-cdn\.alpinelinux\.org"; then
+            echo "FAIL: rolling dl-cdn.alpinelinux.org is forbidden; configure an immutable mirror URL" >&2
+            exit 1
+          fi
+          bash scripts/extract_alpine_keys_from_base_images.sh --out-dir /tmp/ferqora-ci-alpine-keys
+          python3 scripts/verify_apk_mirror.py verify-https-mirror \
+            --base-url "${APK_REPOSITORY_BASE}" \
+            --manifest deploy/compose/apk-mirror-manifest.json \
+            --alpine-keys-dir /tmp/ferqora-ci-alpine-keys
+      - name: Build All 5 Production Multi-Stage Images Deterministically (linux/amd64)
+        env:
+          APK_REPOSITORY_BASE: ${{ vars.FERQORA_APK_REPOSITORY_BASE }}
+        run: |
+          set -euo pipefail
+          test -n "${APK_REPOSITORY_BASE}"
+          for svc in api worker admin storefront proxy; do
+            docker buildx build --load --platform linux/amd64 \
+              --build-arg SOURCE_DATE_EPOCH=1795651200 \
+              --build-arg "APK_REPOSITORY_BASE=${APK_REPOSITORY_BASE}" \
+              -f "deploy/compose/Dockerfile.${svc}" -t "ferqora-${svc}:ci" .
+          done
+          for pair in api:api_runtime worker:worker_runtime admin:nginx_runtime storefront:nginx_runtime proxy:nginx_runtime; do
+            svc="${pair%%:*}"
+            prof="${pair#*:}"
+            docker run --rm --pull=never --network=none --entrypoint /bin/cat \
+              "ferqora-${svc}:ci" /etc/ferqora-apk-manifest.txt > "/tmp/ferqora-${svc}-apk-manifest.txt"
+            python3 scripts/verify_apk_mirror.py verify-manifest \
+              --profile "${prof}" --manifest "/tmp/ferqora-${svc}-apk-manifest.txt"
+          done
+      - name: Scan All 5 Images, Compose Configs & Lockfiles with Pinned Aqua Trivy Container (CRITICAL,HIGH)
+        run: |
+          TRIVY_REF="aquasec/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb"
+          docker pull "${TRIVY_REF}"
+          docker volume create ferqora-ci-trivy-cache
+          docker run --rm -v ferqora-ci-trivy-cache:/root/.cache/trivy "${TRIVY_REF}" image --download-db-only
+          docker run --rm -v ferqora-ci-trivy-cache:/root/.cache/trivy -v "$PWD:/workspace:ro" "${TRIVY_REF}" \
+            config --severity CRITICAL,HIGH --exit-code 1 /workspace/deploy/compose
+          docker run --rm -v ferqora-ci-trivy-cache:/root/.cache/trivy -v "$PWD:/workspace:ro" "${TRIVY_REF}" \
+            fs --severity CRITICAL,HIGH --exit-code 1 /workspace
+          for svc in api worker admin storefront proxy; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v ferqora-ci-trivy-cache:/root/.cache/trivy "${TRIVY_REF}" \
+              image --skip-db-update --severity CRITICAL,HIGH --exit-code 1 "ferqora-${svc}:ci"
+          done
+          docker run --rm -v ferqora-ci-trivy-cache:/root/.cache/trivy "${TRIVY_REF}" \
+            version --format json > /tmp/trivy-version-provenance.json
+          cat /tmp/trivy-version-provenance.json
+
+  e2e-p5-01-clean-room-install:
+    name: P5-01 Clean-Room Self-Hosted Installation E2E (15 checks, Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && vars.FERQORA_APK_REPOSITORY_BASE != ''
+    needs: [contracts-security-sdks, frontend-apps, rust-and-postgres-invariants, docker-build-and-security-scan]
+    permissions:
+      contents: read
+    env:
+      APK_REPOSITORY_BASE: ${{ vars.FERQORA_APK_REPOSITORY_BASE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate Explicit HTTPS APK_REPOSITORY_BASE (Fail-Closed)
+        run: |
+          set -euo pipefail
+          if [ -z "${APK_REPOSITORY_BASE}" ]; then
+            echo "FAIL: vars.FERQORA_APK_REPOSITORY_BASE is required for P5-01 Docker Compose builds" >&2
+            exit 1
+          fi
+          case "${APK_REPOSITORY_BASE}" in
+            https://*) ;;
+            *)
+              echo "FAIL: APK_REPOSITORY_BASE must use https:// scheme" >&2
+              exit 1
+              ;;
+          esac
+          if printf '%s' "${APK_REPOSITORY_BASE}" | grep -qi "dl-cdn\.alpinelinux\.org"; then
+            echo "FAIL: rolling dl-cdn.alpinelinux.org is forbidden" >&2
+            exit 1
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Install Playwright & Chromium for P5-01 Browser Verification
+        run: |
+          python3 -m pip install --no-cache-dir playwright pyyaml==6.0.2
+          python3 -m playwright install --with-deps chromium
+      - name: Run P5-01 Clean-Room Self-Hosted Installation E2E (15 checks)
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e-p5-01-artifacts"
+          set -o pipefail
+          python3 tests/e2e/self_hosted_installation_e2e.py 2>&1 | tee "$RUNNER_TEMP/e2e-p5-01-artifacts/p5-01-output.log"
+      - name: Collect Sanitized Diagnostics & Screenshots (Zero Secrets)
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e-p5-01-artifacts/screenshots"
+          docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Image}}" > "$RUNNER_TEMP/e2e-p5-01-artifacts/docker-status.txt" || true
+          for img in reports/phase-5/screenshots/01-self-hosted-*.png reports/phase-5/screenshots/02-self-hosted-*.png reports/phase-5/screenshots/03-self-hosted-*.png; do
+            [ -f "$img" ] && cp "$img" "$RUNNER_TEMP/e2e-p5-01-artifacts/screenshots/" || true
+          done
+      - name: Upload P5-01 Sanitized E2E Diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-p5-01-diagnostics
+          path: ${{ runner.temp }}/e2e-p5-01-artifacts/
+          retention-days: 7
+          if-no-files-found: warn
+
+  e2e-p5-02-developer-ecosystem:
+    name: P5-02 Developer Ecosystem E2E (8 checks, Theme/Extension SDKs, CLI & Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    needs: [contracts-security-sdks, frontend-apps, rust-and-postgres-invariants]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+      - name: Build Rust Binaries, SDKs & Storefront Bundle for P5-02
+        run: |
+          cargo build --locked --bin ferqora --bin ferqora-api --bin ferqora-worker
+          (cd packages/sdk-ts && npx --yes --package=typescript tsc --project tsconfig.json)
+          (cd packages/theme-sdk && npx --yes --package=typescript tsc --project tsconfig.json)
+          (cd packages/extension-sdk && npx --yes --package=typescript tsc --project tsconfig.json)
+          (cd apps/storefront && npm ci --no-audit --no-fund && npm run build)
+      - name: Install Playwright & Chromium for P5-02 Storefront Theme Verification
+        run: |
+          python3 -m pip install --no-cache-dir playwright pyyaml==6.0.2
+          python3 -m playwright install --with-deps chromium
+      - name: Start Isolated PostgreSQL 16 Container for P5-02
+        run: |
+          docker run -d --name ferqora-p502-ci-pg16 \
+            -e POSTGRES_USER=ferqora \
+            -e POSTGRES_PASSWORD=ferqora_dev_only \
+            -e POSTGRES_DB=postgres \
+            -p 127.0.0.1:55432:5432 \
+            postgres:16-alpine@sha256:16bc17c64a573ef34162af9298258d1aec548232985b33ed7b1eac33ba35c229
+          for i in $(seq 1 30); do
+            docker exec ferqora-p502-ci-pg16 pg_isready -U ferqora && break
+            sleep 1
+          done
+      - name: Run P5-02 Developer Ecosystem E2E (8 checks)
+        env:
+          FERQORA_PG_CONTAINER: ferqora-p502-ci-pg16
+          FERQORA_PG_PORT: '55432'
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e-p5-02-artifacts"
+          set -o pipefail
+          python3 tests/e2e/developer_ecosystem_e2e.py 2>&1 | tee "$RUNNER_TEMP/e2e-p5-02-artifacts/p5-02-output.log"
+      - name: Collect Sanitized Diagnostics & Cleanup Isolated PG16 Container
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e-p5-02-artifacts/screenshots"
+          docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Image}}" > "$RUNNER_TEMP/e2e-p5-02-artifacts/docker-status.txt" || true
+          [ -f reports/phase-5/screenshots/04-p502-custom-cli-theme-storefront.png ] && cp reports/phase-5/screenshots/04-p502-custom-cli-theme-storefront.png "$RUNNER_TEMP/e2e-p5-02-artifacts/screenshots/" || true
+          docker rm -f ferqora-p502-ci-pg16 || true
+      - name: Upload P5-02 Sanitized E2E Diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-p5-02-diagnostics
+          path: ${{ runner.temp }}/e2e-p5-02-artifacts/
+          retention-days: 7
+          if-no-files-found: warn
+
+  e2e-p5-03-pilot-readiness-dr:
+    name: P5-03 Private Pilot Readiness, Commerce & DR E2E (8 checks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && vars.FERQORA_APK_REPOSITORY_BASE != ''
+    needs: [contracts-security-sdks, frontend-apps, rust-and-postgres-invariants, docker-build-and-security-scan]
+    permissions:
+      contents: read
+    env:
+      APK_REPOSITORY_BASE: ${{ vars.FERQORA_APK_REPOSITORY_BASE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate Explicit HTTPS APK_REPOSITORY_BASE (Fail-Closed)
+        run: |
+          set -euo pipefail
+          if [ -z "${APK_REPOSITORY_BASE}" ]; then
+            echo "FAIL: vars.FERQORA_APK_REPOSITORY_BASE is required for P5-03 Docker Compose builds" >&2
+            exit 1
+          fi
+          case "${APK_REPOSITORY_BASE}" in
+            https://*) ;;
+            *)
+              echo "FAIL: APK_REPOSITORY_BASE must use https:// scheme" >&2
+              exit 1
+              ;;
+          esac
+          if printf '%s' "${APK_REPOSITORY_BASE}" | grep -qi "dl-cdn\.alpinelinux\.org"; then
+            echo "FAIL: rolling dl-cdn.alpinelinux.org is forbidden" >&2
+            exit 1
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Run P5-03 Private Pilot Readiness & DR E2E (8 checks)
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e-p5-03-artifacts"
+          set -o pipefail
+          python3 tests/e2e/pilot_readiness_e2e.py 2>&1 | tee "$RUNNER_TEMP/e2e-p5-03-artifacts/p5-03-output.log"
+      - name: Collect Sanitized Diagnostics & Metrics (Zero Secrets)
+        if: always()
+        run: |
+          docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Image}}" > "$RUNNER_TEMP/e2e-p5-03-artifacts/docker-status.txt" || true
+          [ -f reports/phase-5/pilot-e2e-metrics.json ] && cp reports/phase-5/pilot-e2e-metrics.json "$RUNNER_TEMP/e2e-p5-03-artifacts/" || true
+      - name: Upload P5-03 Sanitized E2E Diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-p5-03-diagnostics
+          path: ${{ runner.temp }}/e2e-p5-03-artifacts/
+          retention-days: 7
+          if-no-files-found: warn
+
+  e2e-p5-04-rpo-rto-drill:
+    name: P5-04 Isolated RPO & 7-Stage RTO Validation Drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && vars.FERQORA_APK_REPOSITORY_BASE != ''
+    needs: [contracts-security-sdks, frontend-apps, rust-and-postgres-invariants, docker-build-and-security-scan]
+    permissions:
+      contents: read
+    env:
+      APK_REPOSITORY_BASE: ${{ vars.FERQORA_APK_REPOSITORY_BASE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate Explicit HTTPS APK_REPOSITORY_BASE (Fail-Closed)
+        run: |
+          set -euo pipefail
+          if [ -z "${APK_REPOSITORY_BASE}" ]; then
+            echo "FAIL: vars.FERQORA_APK_REPOSITORY_BASE is required for P5-04 Docker Compose builds" >&2
+            exit 1
+          fi
+          case "${APK_REPOSITORY_BASE}" in
+            https://*) ;;
+            *)
+              echo "FAIL: APK_REPOSITORY_BASE must use https:// scheme" >&2
+              exit 1
+              ;;
+          esac
+          if printf '%s' "${APK_REPOSITORY_BASE}" | grep -qi "dl-cdn\.alpinelinux\.org"; then
+            echo "FAIL: rolling dl-cdn.alpinelinux.org is forbidden" >&2
+            exit 1
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Run P5-04 Isolated RPO/RTO Validation Drill
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e-p5-04-artifacts"
+          set -o pipefail
+          python3 tests/e2e/rpo_rto_validation_drill.py 2>&1 | tee "$RUNNER_TEMP/e2e-p5-04-artifacts/p5-04-output.log"
+      - name: Collect Sanitized Diagnostics & RPO/RTO Telemetry (Zero Secrets)
+        if: always()
+        run: |
+          docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Image}}" > "$RUNNER_TEMP/e2e-p5-04-artifacts/docker-status.txt" || true
+          [ -f reports/phase-5/p5-04-rpo-rto-metrics.json ] && cp reports/phase-5/p5-04-rpo-rto-metrics.json "$RUNNER_TEMP/e2e-p5-04-artifacts/" || true
+      - name: Upload P5-04 Sanitized E2E Diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-p5-04-diagnostics
+          path: ${{ runner.temp }}/e2e-p5-04-artifacts/
+          retention-days: 7
+          if-no-files-found: warn

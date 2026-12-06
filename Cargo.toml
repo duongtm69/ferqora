@@ -1,0 +1,114 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/ferqora-foundation",
+  "crates/ferqora-observability",
+  "crates/ferqora-store",
+  "crates/ferqora-identity",
+  "crates/ferqora-customer",
+  "crates/ferqora-catalog",
+  "crates/ferqora-pricing",
+  "crates/ferqora-inventory",
+  "crates/ferqora-shipping",
+  "crates/ferqora-tax",
+  "crates/ferqora-promotion",
+  "crates/ferqora-content",
+  "crates/ferqora-extension",
+  "crates/ferqora-cart",
+  "crates/ferqora-payment",
+  "crates/ferqora-orders",
+  "crates/ferqora-checkout",
+  "crates/ferqora-poc",
+  "apps/api",
+  "apps/worker",
+  "apps/cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89.0"
+license = "Apache-2.0"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.dependencies]
+axum = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+hex = "0.4"
+hmac = "0.12"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "json"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "chrono", "json"] }
+thiserror = "2.0"
+tokio = { version = "1.43", features = ["full"] }
+tower = { version = "0.5", features = ["util"] }
+tracing = "0.1"
+uuid = { version = "1.11", features = ["v4", "serde"] }
+
+# Internal L0-L4 Domain Crates
+ferqora-foundation = { path = "crates/ferqora-foundation" }
+ferqora-observability = { path = "crates/ferqora-observability" }
+ferqora-store = { path = "crates/ferqora-store" }
+ferqora-identity = { path = "crates/ferqora-identity" }
+ferqora-customer = { path = "crates/ferqora-customer" }
+ferqora-catalog = { path = "crates/ferqora-catalog" }
+ferqora-pricing = { path = "crates/ferqora-pricing" }
+ferqora-inventory = { path = "crates/ferqora-inventory" }
+ferqora-shipping = { path = "crates/ferqora-shipping" }
+ferqora-tax = { path = "crates/ferqora-tax" }
+ferqora-promotion = { path = "crates/ferqora-promotion" }
+ferqora-content = { path = "crates/ferqora-content" }
+ferqora-extension = { path = "crates/ferqora-extension" }
+ferqora-cart = { path = "crates/ferqora-cart" }
+ferqora-payment = { path = "crates/ferqora-payment" }
+ferqora-orders = { path = "crates/ferqora-orders" }
+ferqora-checkout = { path = "crates/ferqora-checkout" }
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.sha1]
+opt-level = 3
+
+[profile.dev.package.hmac]
+opt-level = 3
+
+[profile.dev.package.hkdf]
+opt-level = 3
+
+[profile.dev.package.digest]
+opt-level = 3
+
+[profile.dev.package.subtle]
+opt-level = 3
+
+[profile.dev.package.rand_chacha]
+opt-level = 3
+
+[profile.test.package.sha2]
+opt-level = 3
+
+[profile.test.package.sha1]
+opt-level = 3
+
+[profile.test.package.hmac]
+opt-level = 3
+
+[profile.test.package.hkdf]
+opt-level = 3
+
+[profile.test.package.digest]
+opt-level = 3
+
+[profile.test.package.subtle]
+opt-level = 3
+
+[profile.test.package.rand_chacha]
+opt-level = 3
+
+[profile.test.package.ferqora-identity]
+opt-level = 3

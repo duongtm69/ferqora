@@ -1,0 +1,27 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+
+# Node / TypeScript
+node_modules/
+/packages/sdk-ts/dist/
+/packages/theme-sdk/dist/
+/packages/extension-sdk/dist/
+/apps/admin/dist/
+/apps/storefront/dist/
+/dist-release/
+*.tsbuildinfo
+
+# macOS / OS
+.DS_Store
+
+# Local env & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python bytecode cache
+__pycache__/
+*.py[cod]

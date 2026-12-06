@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ferqora.app/schemas/theme-manifest.v1.schema.json",
+  "title": "FERQORA Storefront Theme Manifest v1",
+  "description": "Machine-readable declarative storefront theme manifest compatible with FERQORA Theme Engine v1 (crates/ferqora-content).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "theme_id",
+    "name",
+    "theme_version",
+    "compatibility_version"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Theme manifest schema version (v1)."
+    },
+    "theme_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{2,79}$",
+      "description": "Unique lowercase theme slug (3..=80 characters)."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120,
+      "description": "Human-readable display name (plain text, no HTML)."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "theme_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "Semantic version MAJOR.MINOR.PATCH."
+    },
+    "compatibility_version": {
+      "type": "string",
+      "pattern": "^[~^]?v?1\\.[0-9]+\\.[0-9]+$",
+      "description": "Required FERQORA Storefront Theme Contract range (must target major v1)."
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "documentation_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "locale": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 16,
+      "description": "Default BCP-47 locale (e.g. en-US)."
+    },
+    "preview_image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "mime_type"],
+      "properties": {
+        "url": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "mime_type": {
+          "type": "string",
+          "enum": ["image/png", "image/jpeg", "image/webp", "image/avif"]
+        },
+        "alt_text": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "allowed_sections": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "announcement_bar",
+          "hero",
+          "featured_products",
+          "product_grid",
+          "category_grid",
+          "rich_text",
+          "editorial_banner",
+          "footer_links"
+        ]
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/themeAsset"
+      }
+    }
+  },
+  "$defs": {
+    "themeAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset_key", "url", "mime_type"],
+      "properties": {
+        "asset_key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,80}$"
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "mime_type": {
+          "type": "string",
+          "enum": [
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "image/avif",
+            "font/woff2"
+          ]
+        },
+        "alt_text": {
+          "type": ["string", "null"],
+          "maxLength": 240
+        }
+      }
+    }
+  }
+}

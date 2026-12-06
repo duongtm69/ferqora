@@ -1,0 +1,41 @@
+name: Feature Request / Enhancement
+description: Propose a new feature, improvement, or architecture change for FERQORA
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What commerce, developer, or self-hosting problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the API, UI, CLI, or architecture change you have in mind.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Primary area
+      options:
+        - Commerce Core (Rust crates / API / Worker)
+        - Database & Migrations (PostgreSQL 16)
+        - Admin / Storefront UI
+        - SDKs / Themes / Extensions
+        - Self-Hosting / Docker / Operations
+        - Documentation
+    validations:
+      required: true
+  - type: checkboxes
+    id: invariants
+    attributes:
+      label: Architectural & Open-Source Checks
+      options:
+        - label: This proposal respects clean-room Apache-2.0 development (no copied proprietary code/schemas).
+          required: true
+        - label: I understand changes to financial invariants, migrations, OpenAPI routes, or security boundaries require an ADR review.
+          required: false

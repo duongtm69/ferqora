@@ -1,0 +1,49 @@
+name: Bug Report
+description: Report a reproducible bug in FERQORA Self-Hosted Community Edition
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug!
+        **Security notice:** If this is a suspected security vulnerability (auth bypass, payment/refund bypass, SSRF, cross-store leak), do **NOT** submit a public issue — use [Private Vulnerability Reporting](https://github.com/duongtm69/ferqora/security/advisories/new).
+        Never paste API keys, `.env` secrets, or real customer PII.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands, API requests, or UI steps to reproduce the issue.
+      placeholder: |
+        1. Run `...`
+        2. Send request to `...`
+        3. Observe error `...`
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FERQORA version / commit SHA
+      placeholder: "v0.5.14-preview.1"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment (OS, CPU arch, Rust/Node/PG16/Docker versions)
+      placeholder: "Ubuntu 24.04 x86_64, Rust 1.89+, Node 22, PostgreSQL 16"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs / error output
+      description: Paste relevant sanitized logs (zero secrets or PII).
+      render: shell

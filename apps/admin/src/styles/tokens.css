@@ -1,0 +1,86 @@
+/* FERQORA Design System Tokens — Mirrored strictly from packages/ui/tokens.json (WCAG 2.2 AA verified) */
+:root {
+  /* Primitive Palette */
+  --fq-slate-50: #F8FAFC;
+  --fq-slate-100: #F1F5F9;
+  --fq-slate-200: #E2E8F0;
+  --fq-slate-300: #CBD5E1;
+  --fq-slate-600: #475569;
+  --fq-slate-700: #334155;
+  --fq-slate-900: #0F172A;
+  --fq-white: #FFFFFF;
+  --fq-teal-50: #F0FDFA;
+  --fq-teal-700: #0F766E;
+  --fq-teal-800: #115E59;
+  --fq-emerald-50: #ECFDF5;
+  --fq-emerald-800: #065F46;
+  --fq-amber-50: #FFFBEB;
+  --fq-amber-800: #92400E;
+  --fq-red-50: #FEF2F2;
+  --fq-red-700: #B91C1C;
+  --fq-red-800: #991B1B;
+
+  /* Semantic Tokens (Validated by tests/contract/validate_schemas.py) */
+  --bg-canvas: #F8FAFC;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F1F5F9;
+  --border-subtle: #E2E8F0;
+  --border-strong: #CBD5E1;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --brand-primary: #0F766E;
+  --brand-primary-hover: #115E59;
+  --brand-tint: #F0FDFA;
+  --text-on-brand: #FFFFFF;
+
+  --status-success-bg: #ECFDF5;
+  --status-success-text: #065F46;
+  --status-warning-bg: #FFFBEB;
+  --status-warning-text: #92400E;
+  --status-danger-bg: #FEF2F2;
+  --status-danger-text: #991B1B;
+  --status-danger-solid: #B91C1C;
+  --text-on-danger: #FFFFFF;
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 8px Spatial Grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* Radii & Elevation */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+
+  /* Focus & Motion */
+  --focus-ring: 0 0 0 3px rgba(15, 118, 110, 0.25);
+  --transition-fast: 140ms cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout */
+  --sidebar-width: 256px;
+  --topbar-height: 60px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

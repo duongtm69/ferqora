@@ -1,0 +1,11 @@
+{
+  "name": "@ferqora/example-starter-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reference external integration app for FERQORA demonstrating least-privilege scopes, HMAC-SHA256 dual-secret webhook verification, and idempotent event handling.",
+  "scripts": {
+    "start": "node ./src/server.mjs",
+    "test": "node --test ./test/starter-app.test.mjs"
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ferqora.app/schemas/extension-manifest.v1.json",
+  "title": "FERQORA Extension App Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "version",
+    "sdk",
+    "webhook_target_url",
+    "permissions",
+    "subscriptions"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_.-]{3,100}$",
+      "description": "Reverse-domain unique extension identifier"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[a-zA-Z0-9.-]+)?$"
+    },
+    "sdk": {
+      "type": "string",
+      "minLength": 3
+    },
+    "homepage_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "webhook_target_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "catalog.read",
+          "catalog.write",
+          "inventory.read",
+          "inventory.write",
+          "orders.read",
+          "fulfillments.write",
+          "customers.read"
+        ]
+      }
+    },
+    "subscriptions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "product.published.v1",
+          "product.archived.v1",
+          "variant.updated.v1",
+          "inventory.low_stock.v1",
+          "inventory.reserved.v1",
+          "order.placed.v1",
+          "order.confirmed.v1",
+          "payment.captured.v1",
+          "fulfillment.created.v1",
+          "refund.succeeded.v1",
+          "customer.created.v1",
+          "customer.anonymized.v1"
+        ]
+      }
+    },
+    "admin_navigation": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "path"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 48 },
+          "path": { "type": "string", "pattern": "^/apps/[a-z0-9_.-]+$" }
+        }
+      }
+    }
+  }
+}

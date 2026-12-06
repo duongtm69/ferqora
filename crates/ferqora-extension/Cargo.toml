@@ -1,0 +1,29 @@
+[package]
+name = "ferqora-extension"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bytes = "1.12"
+chrono.workspace = true
+ferqora-foundation.workspace = true
+ferqora-identity.workspace = true
+ferqora-observability.workspace = true
+ferqora-store.workspace = true
+hex.workspace = true
+hmac.workspace = true
+httparse = "1.10"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+subtle = "2.6"
+tokio.workspace = true
+tracing.workspace = true
+url = "2.5.9"
+uuid.workspace = true

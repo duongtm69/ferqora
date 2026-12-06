@@ -1,0 +1,86 @@
+{
+  "tokens": {
+    "colors": {
+      "bg_canvas": "#F8F7F4",
+      "bg_surface": "#FFFFFF",
+      "bg_surface_muted": "#F1EFEA",
+      "border_subtle": "#E5E2DA",
+      "text_primary": "#14171A",
+      "text_secondary": "#4B5563",
+      "brand_primary": "#0F766E",
+      "brand_primary_hover": "#115E59",
+      "text_on_brand": "#FFFFFF",
+      "accent_warm": "#B45309"
+    },
+    "typography": {
+      "heading_font": "Plus Jakarta Sans",
+      "body_font": "Inter",
+      "mono_font": "JetBrains Mono"
+    },
+    "spacing": {
+      "container_max": "1240px",
+      "section_gap": "44px"
+    },
+    "radii": {
+      "card": "14px",
+      "button": "10px",
+      "input": "10px"
+    }
+  },
+  "sections": {
+    "announcement_bar": {
+      "type": "announcement_bar",
+      "enabled": true,
+      "text": "Self-Hosted Open Commerce · Transparent Pricing · Privacy-First Guest Checkout"
+    },
+    "hero": {
+      "type": "hero",
+      "eyebrow": "FERQORA STARTER THEME",
+      "heading": "Modern essentials crafted for everyday utility.",
+      "subheading": "Curated physical goods and instant digital editions backed by authoritative minor-unit pricing.",
+      "cta_label": "Browse Collection",
+      "cta_href": "/products",
+      "secondary_cta_label": "Track Your Order",
+      "secondary_cta_href": "/orders/lookup"
+    },
+    "category_grid": {
+      "type": "category_grid",
+      "heading": "Shop by Category",
+      "max_items": 6
+    },
+    "featured_products": {
+      "type": "featured_products",
+      "heading": "Featured Releases",
+      "limit": 8,
+      "sort": "newest"
+    },
+    "footer_links": {
+      "type": "footer_links",
+      "tagline": "Independent commerce powered by FERQORA Community Edition.",
+      "copyright": "FERQORA Starter Store"
+    }
+  },
+  "layout": {
+    "header_sticky": true,
+    "show_search_bar": true,
+    "grid_columns_desktop": 4,
+    "grid_columns_mobile": 1
+  },
+  "navigation": {
+    "primary_links": [
+      { "label": "Shop All", "href": "/products" },
+      { "label": "Search", "href": "/search" },
+      { "label": "Track Order", "href": "/orders/lookup" }
+    ]
+  },
+  "components": {
+    "product_card_show_sku": true,
+    "product_card_show_stock_badge": true
+  },
+  "assets": [],
+  "responsive": {
+    "mobile_max_px": 640,
+    "tablet_max_px": 1024,
+    "desktop_min_px": 1025
+  }
+}

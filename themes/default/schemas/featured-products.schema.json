@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ferqora.app/schemas/theme/featured-products.v1.json",
+  "title": "Featured Products Section Schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "max_items"],
+  "properties": {
+    "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+    "category_handle": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "max_items": { "type": "integer", "minimum": 1, "maximum": 24, "default": 8 },
+    "show_compare_at_price": { "type": "boolean", "default": true }
+  }
+}

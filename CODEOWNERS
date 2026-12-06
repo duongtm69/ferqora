@@ -1,0 +1,11 @@
+# FERQORA Community Preview Code Review Routing
+# Additional domain maintainers will be added as the community grows.
+*                               @duongtm69
+/db/migrations/                 @duongtm69
+/specs/                         @duongtm69
+/crates/ferqora-payment/        @duongtm69
+/crates/ferqora-checkout/       @duongtm69
+/crates/ferqora-inventory/      @duongtm69
+/crates/ferqora-identity/       @duongtm69
+/.github/workflows/             @duongtm69
+/SECURITY.md                    @duongtm69

@@ -1,0 +1,31 @@
+[package]
+name = "ferqora-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "FERQORA standalone self-hosted operations & installation CLI (ferqora)"
+
+[[bin]]
+name = "ferqora"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono.workspace = true
+ferqora-api = { path = "../api" }
+ferqora-content.workspace = true
+ferqora-extension.workspace = true
+ferqora-foundation.workspace = true
+ferqora-identity.workspace = true
+ferqora-observability.workspace = true
+ferqora-store.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+uuid.workspace = true

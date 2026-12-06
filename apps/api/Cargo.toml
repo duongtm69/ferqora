@@ -1,0 +1,47 @@
+[package]
+name = "ferqora-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "ferqora_api"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ferqora-api"
+path = "src/main.rs"
+
+[dependencies]
+axum.workspace = true
+chrono.workspace = true
+ferqora-cart.workspace = true
+ferqora-catalog.workspace = true
+ferqora-checkout.workspace = true
+ferqora-content.workspace = true
+ferqora-customer.workspace = true
+ferqora-extension.workspace = true
+ferqora-foundation.workspace = true
+ferqora-identity.workspace = true
+ferqora-inventory.workspace = true
+ferqora-observability.workspace = true
+ferqora-orders.workspace = true
+ferqora-payment.workspace = true
+ferqora-pricing.workspace = true
+ferqora-promotion.workspace = true
+ferqora-shipping.workspace = true
+ferqora-store.workspace = true
+ferqora-tax.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tower.workspace = true

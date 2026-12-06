@@ -1,0 +1,36 @@
+{
+  "id": "ferqora.default-editorial",
+  "name": "FERQORA Default Editorial Storefront",
+  "version": "1.0.0",
+  "engine_compatibility": ">=1.0.0 <2.0.0",
+  "locales": ["en-US", "vi-VN"],
+  "tokens": {
+    "colors": {
+      "bg_canvas": "#F8FAFC",
+      "bg_surface": "#FFFFFF",
+      "text_primary": "#0F172A",
+      "text_secondary": "#475569",
+      "brand_primary": "#0F766E",
+      "text_on_brand": "#FFFFFF"
+    },
+    "typography": {
+      "heading_font": "Plus Jakarta Sans",
+      "body_font": "Inter",
+      "mono_font": "JetBrains Mono"
+    }
+  },
+  "templates": {
+    "home": {
+      "sections": ["hero", "featured-products"]
+    },
+    "product": {
+      "sections": ["product-main", "featured-products"]
+    },
+    "collection": {
+      "sections": ["collection-header", "collection-grid"]
+    },
+    "cart": {
+      "sections": ["cart-main"]
+    }
+  }
+}

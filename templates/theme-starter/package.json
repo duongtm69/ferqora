@@ -1,0 +1,18 @@
+{
+  "name": "ferqora-theme-starter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "validate": "node ./scripts/validate.mjs",
+    "pack:payload": "node ./scripts/validate.mjs --emit-payload",
+    "test": "node --test ./tests/theme.test.mjs"
+  },
+  "dependencies": {
+    "@ferqora/theme-sdk": "^1.1.0"
+  }
+}

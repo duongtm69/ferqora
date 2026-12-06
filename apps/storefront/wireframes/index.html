@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FERQORA Starter Storefront — Interactive Phase 0E Wireframes</title>
+  <style>
+    :root {
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --border-subtle: #E2E8F0;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --brand-primary: #0F766E;
+      --brand-hover: #115E59;
+      --text-on-brand: #FFFFFF;
+      --success-bg: #ECFDF5;
+      --success-text: #065F46;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-sans); background: var(--bg-canvas); color: var(--text-primary); }
+    .announcement {
+      background: var(--text-primary);
+      color: #FFFFFF;
+      text-align: center;
+      padding: 8px 16px;
+      font-size: 0.85rem;
+    }
+    header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 32px auto;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 32px;
+    }
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 24px;
+    }
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+    .row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.95rem; }
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .btn-pay {
+      width: 100%;
+      background: var(--brand-primary);
+      color: var(--text-on-brand);
+      border: none;
+      padding: 14px;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 16px;
+    }
+    .btn-pay:hover { background: var(--brand-hover); }
+  </style>
+</head>
+<body>
+  <div class="announcement">Free Carbon-Neutral Express Shipping on Orders Over $100 USD</div>
+  <header>
+    <div style="font-weight: 800; font-size: 1.2rem;">ATELIER SAIGON</div>
+    <div class="num" style="font-size: 0.85rem; color: var(--success-text); background: var(--success-bg); padding: 6px 12px; border-radius: 999px;">
+      Inventory Reservation Held &bull; TTL 14:22
+    </div>
+  </header>
+
+  <main class="container" aria-label="One-Page Server-Authoritative Checkout">
+    <section class="card">
+      <h1 style="font-size: 1.35rem; margin-bottom: 20px;">1. Contact &amp; Shipping Address</h1>
+      <div class="field">
+        <label for="email">Email Address</label>
+        <input id="email" type="email" value="alice@example.com" />
+      </div>
+      <div class="field">
+        <label for="recipient">Recipient Full Name</label>
+        <input id="recipient" type="text" value="Alice Nguyen" />
+      </div>
+      <div class="field">
+        <label for="line1">Street Address</label>
+        <input id="line1" type="text" value="350 Fifth Avenue, Suite 4200" />
+      </div>
+      <h2 style="font-size: 1.15rem; margin: 24px 0 12px;">2. Payment Method (Zero Raw PAN on Server)</h2>
+      <div class="field">
+        <select aria-label="Payment Provider">
+          <option value="stripe_v1">Stripe Hosted / PaymentIntents (3DS2 Verified)</option>
+          <option value="manual_v1">Cash on Delivery / Bank Transfer (Manual Adapter)</option>
+        </select>
+      </div>
+      <button class="btn-pay" type="button">Confirm &amp; Pay $189.00 USD (Idempotent)</button>
+    </section>
+
+    <aside class="card" aria-label="Server Quote Summary">
+      <h2 style="font-size: 1.15rem; margin-bottom: 16px;">Authoritative Order Summary</h2>
+      <div class="row">
+        <span>1x Merino Wool Travel Hoodie (M)</span>
+        <span class="num">$145.00</span>
+      </div>
+      <div class="row">
+        <span>1x Merino Beanie (Obsidian)</span>
+        <span class="num">$35.00</span>
+      </div>
+      <hr style="border: none; border-top: 1px solid var(--border-subtle); margin: 16px 0;" />
+      <div class="row"><span>Subtotal</span><span class="num">$180.00</span></div>
+      <div class="row" style="color: var(--success-text);"><span>Discount (WELCOME10)</span><span class="num">-$18.00</span></div>
+      <div class="row"><span>Shipping (Express Air)</span><span class="num">$12.00</span></div>
+      <div class="row"><span>Tax (US-NY 8.875%)</span><span class="num">$15.00</span></div>
+      <hr style="border: none; border-top: 1px solid var(--border-subtle); margin: 16px 0;" />
+      <div class="row" style="font-weight: 800; font-size: 1.15rem;">
+        <span>Total Due (USD)</span>
+        <span class="num">$189.00</span>
+      </div>
+      <p class="num" style="margin-top: 12px; font-size: 0.75rem; color: var(--text-secondary);">
+        Quote Fingerprint: 8f94e2c1d0a5489c...
+      </p>
+    </aside>
+  </main>
+</body>
+</html>

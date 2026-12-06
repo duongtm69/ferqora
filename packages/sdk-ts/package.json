@@ -1,0 +1,18 @@
+{
+  "name": "@ferqora/sdk",
+  "version": "1.0.0-phase3",
+  "description": "Typed TypeScript SDK and OpenAPI 3.1 contract client for FERQORA Commerce API v1",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "pretest": "npm run build",
+    "test": "node --test ./test/contract.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  },
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report (Private)
+    url: https://github.com/duongtm69/ferqora/security/advisories/new
+    about: Report suspected security vulnerabilities privately — NEVER open a public issue.
+  - name: Self-Hosting Q&A & Community Discussions
+    url: https://github.com/duongtm69/ferqora/discussions
+    about: Ask questions, share ideas, or get help with self-hosting FERQORA.

@@ -1,0 +1,239 @@
+# =============================================================================
+# FERQORA Self-Hosted Community Edition — Turnkey Production Docker Compose
+# Services: postgres, migrate, ferqora-api, ferqora-worker, admin, storefront, proxy
+# Network Isolation:
+#   - `ferqora_internal` (internal: true): PostgreSQL, API, Worker, Admin, Storefront
+#   - `ferqora_public`: Sole external entry point is `proxy` (HTTP/HTTPS)
+#   - PostgreSQL and internal API ports are NOT publicly exposed by default
+#     (use docker-compose.dev.yml for explicit 127.0.0.1 developer port exposure).
+# =============================================================================
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:16bc17c64a573ef34162af9298258d1aec548232985b33ed7b1eac33ba35c229
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ferqora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-ferqora}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - ferqora_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-ferqora} -d $${POSTGRES_DB:-ferqora}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  migrate:
+    build:
+      context: ../..
+      dockerfile: deploy/compose/Dockerfile.api
+      args:
+        APK_REPOSITORY_BASE: ${APK_REPOSITORY_BASE:?APK_REPOSITORY_BASE is required}
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/usr/local/bin/ferqora", "migrate"]
+    environment:
+      FERQORA_ENV: ${FERQORA_ENV:-production}
+      DATABASE_URL: postgres://${POSTGRES_USER:-ferqora}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-ferqora}
+      POSTGRES_RUNTIME_USER: ${POSTGRES_RUNTIME_USER:?POSTGRES_RUNTIME_USER is required}
+      POSTGRES_RUNTIME_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?POSTGRES_RUNTIME_PASSWORD is required}
+    networks:
+      - ferqora_internal
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  ferqora-api:
+    build:
+      context: ../..
+      dockerfile: deploy/compose/Dockerfile.api
+      args:
+        APK_REPOSITORY_BASE: ${APK_REPOSITORY_BASE:?APK_REPOSITORY_BASE is required}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      FERQORA_ENV: ${FERQORA_ENV:-production}
+      FERQORA_BIND_ADDR: 0.0.0.0:8080
+      DATABASE_URL: postgres://${POSTGRES_RUNTIME_USER:?POSTGRES_RUNTIME_USER is required}:${POSTGRES_RUNTIME_PASSWORD:?POSTGRES_RUNTIME_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-ferqora}
+      FERQORA_MASTER_KEY: ${FERQORA_MASTER_KEY:?FERQORA_MASTER_KEY is required}
+      FERQORA_SESSION_SECRET: ${FERQORA_SESSION_SECRET:?FERQORA_SESSION_SECRET is required}
+      FERQORA_STRIPE_WEBHOOK_SECRET: ${FERQORA_STRIPE_WEBHOOK_SECRET:?FERQORA_STRIPE_WEBHOOK_SECRET is required}
+      FERQORA_DB_MAX_CONNECTIONS: ${FERQORA_DB_MAX_CONNECTIONS:-20}
+      FERQORA_REQUEST_TIMEOUT_MS: ${FERQORA_REQUEST_TIMEOUT_MS:-15000}
+      FERQORA_MAX_BODY_BYTES: ${FERQORA_MAX_BODY_BYTES:-1048576}
+      FERQORA_CORS_ALLOWED_ORIGINS: ${FERQORA_CORS_ALLOWED_ORIGINS:-}
+      FERQORA_TRUST_PROXY_HEADERS: ${FERQORA_TRUST_PROXY_HEADERS:-true}
+      FERQORA_RUN_MIGRATIONS_ON_STARTUP: "false"
+      FERQORA_TELEMETRY_OPT_IN: "false"
+    networks:
+      - ferqora_internal
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/readyz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    stop_grace_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  ferqora-worker:
+    build:
+      context: ../..
+      dockerfile: deploy/compose/Dockerfile.worker
+      args:
+        APK_REPOSITORY_BASE: ${APK_REPOSITORY_BASE:?APK_REPOSITORY_BASE is required}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      ferqora-api:
+        condition: service_healthy
+    environment:
+      FERQORA_ENV: ${FERQORA_ENV:-production}
+      DATABASE_URL: postgres://${POSTGRES_RUNTIME_USER:?POSTGRES_RUNTIME_USER is required}:${POSTGRES_RUNTIME_PASSWORD:?POSTGRES_RUNTIME_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-ferqora}
+      FERQORA_MASTER_KEY: ${FERQORA_MASTER_KEY:?FERQORA_MASTER_KEY is required}
+      FERQORA_WORKER_BATCH_SIZE: ${FERQORA_WORKER_BATCH_SIZE:-25}
+      FERQORA_WORKER_POLL_INTERVAL_MS: ${FERQORA_WORKER_POLL_INTERVAL_MS:-1000}
+      FERQORA_RUN_MIGRATIONS_ON_STARTUP: "false"
+    networks:
+      - ferqora_internal
+      - ferqora_egress
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  admin:
+    build:
+      context: ../..
+      dockerfile: deploy/compose/Dockerfile.admin
+      args:
+        APK_REPOSITORY_BASE: ${APK_REPOSITORY_BASE:?APK_REPOSITORY_BASE is required}
+    restart: unless-stopped
+    depends_on:
+      ferqora-api:
+        condition: service_healthy
+    networks:
+      - ferqora_internal
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+
+  storefront:
+    build:
+      context: ../..
+      dockerfile: deploy/compose/Dockerfile.storefront
+      args:
+        APK_REPOSITORY_BASE: ${APK_REPOSITORY_BASE:?APK_REPOSITORY_BASE is required}
+    restart: unless-stopped
+    depends_on:
+      ferqora-api:
+        condition: service_healthy
+    environment:
+      FERQORA_PUBLIC_API_BASE_URL: ${FERQORA_PUBLIC_API_BASE_URL:-/api/v1}
+      FERQORA_PUBLIC_PUBLISHABLE_KEY: ${FERQORA_PUBLIC_PUBLISHABLE_KEY:-}
+      FERQORA_PUBLIC_STORE_NAME: ${FERQORA_PUBLIC_STORE_NAME:-FERQORA Store}
+      FERQORA_PUBLIC_CURRENCY: ${FERQORA_PUBLIC_CURRENCY:-USD}
+      FERQORA_PUBLIC_LOCALE: ${FERQORA_PUBLIC_LOCALE:-en-US}
+      FERQORA_PUBLIC_DOMAIN: ${FERQORA_PUBLIC_DOMAIN:-}
+      FERQORA_PUBLIC_SUPPORT_EMAIL: ${FERQORA_PUBLIC_SUPPORT_EMAIL:-}
+    networks:
+      - ferqora_internal
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+
+  proxy:
+    build:
+      context: ../..
+      dockerfile: deploy/compose/Dockerfile.proxy
+      args:
+        APK_REPOSITORY_BASE: ${APK_REPOSITORY_BASE:?APK_REPOSITORY_BASE is required}
+    restart: unless-stopped
+    depends_on:
+      ferqora-api:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+      storefront:
+        condition: service_healthy
+    ports:
+      - "${FERQORA_HTTP_BIND:-0.0.0.0}:${FERQORA_HTTP_PORT:-8080}:8080"
+    networks:
+      - ferqora_internal
+      - ferqora_public
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+
+networks:
+  ferqora_internal:
+    internal: true
+  ferqora_egress:
+    driver: bridge
+  ferqora_public:
+    driver: bridge
+
+volumes:
+  pgdata:

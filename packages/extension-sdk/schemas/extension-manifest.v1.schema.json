@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ferqora.app/schemas/extension-manifest.v1.schema.json",
+  "title": "FERQORA Extension App Manifest v1",
+  "description": "Authoritative manifest schema for out-of-process FERQORA extensions matching crates/ferqora-extension::AppManifest and crates/ferqora-identity::PermissionScope::allowed_for_extension_app().",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "app_identifier",
+    "name",
+    "description",
+    "version",
+    "publisher",
+    "license",
+    "sdk_constraint",
+    "permissions",
+    "supported_events"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "app_identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9_.-]{3,100}$",
+      "description": "Reverse-domain unique extension identifier (e.g. com.acme.erp-sync)."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "publisher": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "sdk_constraint": {
+      "type": "string",
+      "pattern": "^[~^]?v?1\\.[0-9]+\\.[0-9]+$"
+    },
+    "ferqora_compatibility": {
+      "type": "string",
+      "pattern": "^[~^]?v?0\\.[5-9]+\\.[0-9]+$|^[~^]?v?1\\.[0-9]+\\.[0-9]+$"
+    },
+    "homepage_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "permissions": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "catalog.read",
+          "catalog.write",
+          "inventory.read",
+          "inventory.write",
+          "orders.read",
+          "fulfillments.write",
+          "customers.read",
+          "webhooks.read",
+          "webhooks.write"
+        ]
+      }
+    },
+    "supported_events": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "product.published.v1",
+          "order.placed.v1",
+          "payment.captured.v1",
+          "fulfillment.created.v1",
+          "refund.succeeded.v1"
+        ]
+      }
+    },
+    "entrypoints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["webhook_path", "health_path"],
+      "properties": {
+        "webhook_path": { "type": "string", "pattern": "^/[a-zA-Z0-9/_-]{1,120}$" },
+        "health_path": { "type": "string", "pattern": "^/[a-zA-Z0-9/_-]{1,120}$" }
+      }
+    },
+    "config_schema": {
+      "type": "object"
+    },
+    "admin_extensions": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "theme_extensions": {
+      "type": "array",
+      "items": { "type": "object" }
+    }
+  }
+}

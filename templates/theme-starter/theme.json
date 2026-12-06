@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "theme_id": "ferqora-starter",
+  "name": "FERQORA Starter Editorial",
+  "description": "Declarative editorial starter theme compatible with FERQORA Storefront Contract v1.",
+  "theme_version": "1.0.0",
+  "compatibility_version": "^1.0.0",
+  "author": "FERQORA Community",
+  "license": "Apache-2.0",
+  "locale": "en-US",
+  "allowed_sections": [
+    "announcement_bar",
+    "hero",
+    "category_grid",
+    "featured_products",
+    "footer_links"
+  ],
+  "assets": []
+}

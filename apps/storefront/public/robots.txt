@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Allow: /products
+Allow: /categories/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /order-confirmation
+Disallow: /orders/lookup
+Sitemap: /api/v1/storefront/sitemap.xml

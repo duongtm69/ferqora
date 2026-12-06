@@ -1,0 +1,13 @@
+# =============================================================================
+# FERQORA Local Developer Override (Explicit Opt-In Only)
+# Usage: docker compose -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.dev.yml up -d
+# Binds PostgreSQL and API exclusively to 127.0.0.1 for local tooling/inspection.
+# =============================================================================
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${FERQORA_DEV_PG_PORT:-55433}:5432"
+
+  ferqora-api:
+    ports:
+      - "127.0.0.1:${FERQORA_DEV_API_PORT:-18080}:8080"

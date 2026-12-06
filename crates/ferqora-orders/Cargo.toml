@@ -1,0 +1,24 @@
+[package]
+name = "ferqora-orders"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono.workspace = true
+ferqora-foundation.workspace = true
+ferqora-inventory.workspace = true
+ferqora-observability.workspace = true
+ferqora-payment.workspace = true
+ferqora-promotion.workspace = true
+ferqora-store.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+uuid.workspace = true

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "app_identifier": "com.example.ferqora-order-sync",
+  "name": "FERQORA Starter Order Sync",
+  "description": "Out-of-process reference extension demonstrating least-privilege API calls and constant-time HMAC-SHA256 webhook verification.",
+  "version": "1.0.0",
+  "publisher": "FERQORA Community",
+  "license": "Apache-2.0",
+  "sdk_constraint": "^1.0.0",
+  "ferqora_compatibility": "^0.5.0",
+  "homepage_url": "https://ferqora.app/docs/extensions",
+  "permissions": [
+    "orders.read",
+    "webhooks.read"
+  ],
+  "supported_events": [
+    "order.placed.v1",
+    "payment.captured.v1"
+  ],
+  "entrypoints": {
+    "webhook_path": "/ferqora/webhooks",
+    "health_path": "/healthz"
+  },
+  "config_schema": {
+    "type": "object",
+    "properties": {
+      "FERQORA_API_BASE_URL": { "type": "string" },
+      "PORT": { "type": "integer", "default": 8787 }
+    }
+  }
+}

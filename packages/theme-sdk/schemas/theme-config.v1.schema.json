@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ferqora.app/schemas/theme-config.v1.schema.json",
+  "title": "FERQORA Storefront Theme Configuration v1",
+  "description": "Declarative theme configuration payload accepted by PUT /api/v1/admin/themes and consumed by apps/storefront.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tokens", "sections"],
+  "properties": {
+    "tokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "colors": { "type": "object" },
+        "typography": { "type": "object" },
+        "spacing": { "type": "object" },
+        "radii": { "type": "object" },
+        "shadows": { "type": "object" },
+        "breakpoints": { "type": "object" }
+      }
+    },
+    "sections": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "announcement_bar",
+              "hero",
+              "featured_products",
+              "product_grid",
+              "category_grid",
+              "rich_text",
+              "editorial_banner",
+              "footer_links"
+            ]
+          }
+        }
+      }
+    },
+    "layout": { "type": "object" },
+    "navigation": { "type": "object" },
+    "components": { "type": "object" },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["asset_key", "url", "mime_type"],
+        "properties": {
+          "asset_key": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,80}$" },
+          "url": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "mime_type": {
+            "type": "string",
+            "enum": ["image/png", "image/jpeg", "image/webp", "image/avif", "font/woff2"]
+          },
+          "alt_text": { "type": ["string", "null"], "maxLength": 240 }
+        }
+      }
+    },
+    "responsive": { "type": "object" }
+  }
+}

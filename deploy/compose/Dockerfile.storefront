@@ -1,0 +1,52 @@
+# syntax=docker/dockerfile:1
+# =============================================================================
+# FERQORA Responsive Storefront — Multi-Stage Production Dockerfile
+# Generates /storefront-config.json atomically at startup from public allowlist (P5-13A)
+# =============================================================================
+FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS builder
+ARG SOURCE_DATE_EPOCH=1795651200
+WORKDIR /workspace
+
+COPY packages/sdk-ts ./packages/sdk-ts
+COPY apps/storefront ./apps/storefront
+
+WORKDIR /workspace/apps/storefront
+RUN npm ci --no-audit --no-fund && \
+    npx --prefix /workspace/apps/storefront tsc --project /workspace/packages/sdk-ts/tsconfig.json && \
+    npm run build
+
+FROM nginx:alpine@sha256:fb4658584bd9a916ffb6f6e365f97c25cfdb2923801f551ea08356e695f14ff7 AS runtime
+ARG SOURCE_DATE_EPOCH=1795651200
+ARG APK_REPOSITORY_BASE
+RUN test -n "${APK_REPOSITORY_BASE}" || { echo "FAIL: explicit APK_REPOSITORY_BASE build-arg is required (no rolling Alpine CDN fallback)" >&2; exit 1; } && \
+    apk add --no-cache \
+    --repositories-file /dev/null \
+    --repository "${APK_REPOSITORY_BASE}/v3.24/main" \
+    --repository "${APK_REPOSITORY_BASE}/v3.24/community" \
+    busybox=1.37.0-r32 \
+    busybox-binsh=1.37.0-r32 \
+    libcrypto3=3.5.10-r0 \
+    libexpat=2.11.0-r0 \
+    libssl3=3.5.10-r0 \
+    libxml2=2.13.9-r5 \
+    ssl_client=1.37.0-r32 \
+    zlib=1.4-r0 \
+    zstd-libs=1.6.0-r1 && \
+    apk info -vv | sort > /etc/ferqora-apk-manifest.txt && \
+    chmod 0444 /etc/ferqora-apk-manifest.txt
+COPY deploy/compose/nginx/storefront.conf /etc/nginx/nginx.conf
+COPY --from=builder /workspace/apps/storefront/dist /usr/share/nginx/html
+COPY deploy/compose/scripts/generate-storefront-config.sh /usr/local/bin/generate-storefront-config.sh
+COPY deploy/compose/scripts/storefront-entrypoint.sh /usr/local/bin/storefront-entrypoint.sh
+
+RUN chmod 0755 /usr/local/bin/generate-storefront-config.sh /usr/local/bin/storefront-entrypoint.sh && \
+    mkdir -p /tmp/nginx /tmp/storefront-runtime && \
+    chown -R 101:101 /tmp/nginx /tmp/storefront-runtime /usr/share/nginx/html
+
+USER 101:101
+EXPOSE 8082
+
+HEALTHCHECK --interval=15s --timeout=3s --start-period=3s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:8082/storefront-config.json >/dev/null || exit 1
+
+ENTRYPOINT ["/usr/local/bin/storefront-entrypoint.sh"]

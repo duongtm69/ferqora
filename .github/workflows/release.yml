@@ -1,0 +1,121 @@
+name: FERQORA Release Candidate — Quarantined Unsigned Pre-Flight Only (Signing Disabled)
+
+# P5-13B-A5-R2 Fail-Closed Release Workflow Quarantine:
+# - Governance baseline: release signing remains QUARANTINED and disabled until
+#   separate owner approval (`AUTH-01`..`AUTH-05`) and protected repository setup.
+# - Automatic `push.tags` trigger is REMOVED; a Git tag push alone never authorizes signing.
+# - Manual `workflow_dispatch` is retained in UNSIGNED-ONLY (`dry-run-unsigned`) mode only.
+#   Note: `.github/workflows/release.yml` does NOT exist on `main`, so `workflow_dispatch`
+#   is NOT currently available or invokable on GitHub.
+# - Active OIDC signing, Fulcio certificate issuance, live Cosign signing, Rekor/CT upload,
+#   and GitHub Artifact Attestations are REMOVED pending separate owner approval (`A5-A`,
+#   `A5-B`, `AUTH-02`, `AUTH-03`) and a future separately approved release architecture.
+# - Governance accuracy note: on PRIVATE repositories, GitHub Pro and Team do NOT supply
+#   Required Environment Reviewers for deployment jobs; private Required Environment Reviewers
+#   require GitHub Enterprise plus a second distinct trusted human reviewer (`Prevent self-review`),
+#   and private GitHub Artifact Attestations require GitHub Enterprise Cloud.
+# - Multi-arch Buildx vs `scripts/collect_container_supply_chain.py` remains
+#   `RUNNER_VERIFICATION_REQUIRED` and fails closed below so unverified builds cannot pass.
+# - Never creates a GitHub Release (`contents: read` only) or publishes container images.
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Unsigned candidate SemVer label (e.g. v0.5.13-rc.1-internal; workflow_dispatch unavailable until on main)'
+        required: true
+        default: 'v0.5.13-rc.1-internal'
+      signing_mode:
+        description: 'Quarantined unsigned-only mode (signing and transparency-log uploads are disabled)'
+        type: choice
+        required: true
+        default: 'dry-run-unsigned'
+        options:
+          - 'dry-run-unsigned'
+
+# Deny-all default; active workflow holds zero OIDC, attestation, release, or OCI write scopes.
+permissions: {}
+
+concurrency:
+  group: ferqora-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-candidate-artifacts:
+    name: Quarantined Unsigned Candidate Pre-Flight (Signing Disabled; Buildx Runner Verification Required)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    env:
+      INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+      INPUT_SIGNING_MODE: ${{ inputs.signing_mode }}
+      GITHUB_REF: ${{ github.ref }}
+      GITHUB_REF_NAME: ${{ github.ref_name }}
+      GITHUB_REF_TYPE: ${{ github.ref_type }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      GITHUB_SHA: ${{ github.sha }}
+      GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
+      GITHUB_RUN_ID: ${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Install Python Validator Dependencies
+        run: python3 -m pip install --no-cache-dir pyyaml==6.0.2
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Enforce Unsigned-Only Quarantine & Validate Clean Source Checkout
+        id: version
+        run: |
+          set -euo pipefail
+          if [ "${INPUT_SIGNING_MODE}" != "dry-run-unsigned" ]; then
+            echo "QUARANTINE_BLOCK: signing_mode must be 'dry-run-unsigned' (got '${INPUT_SIGNING_MODE}')" >&2
+            exit 1
+          fi
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "Working tree is not clean; aborting candidate pre-flight" >&2
+            exit 1
+          fi
+          HEAD_SHA="$(git rev-parse HEAD)"
+          if [ "$HEAD_SHA" != "${GITHUB_SHA}" ]; then
+            echo "Checked-out HEAD ($HEAD_SHA) != GITHUB_SHA (${GITHUB_SHA})" >&2
+            exit 1
+          fi
+          VER="${INPUT_RELEASE_VERSION}"
+          if ! printf '%s' "$VER" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$'; then
+            echo "Invalid release version format: $VER" >&2
+            exit 1
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+      - name: Run Mandatory Offline Security, Contract & Release-Verification Pre-Flight
+        run: |
+          python3 scripts/validate_workflows.py
+          python3 tests/contract/validate_migrations.py
+          python3 tests/contract/validate_secrets.py
+          python3 tests/contract/validate_dag.py
+          python3 tests/contract/validate_openapi.py
+          python3 tests/contract/validate_schemas.py
+          python3 tests/contract/validate_container_reproducibility.py
+          python3 tests/contract/test_release_verification.py
+          python3 tests/contract/test_release_signing_security.py
+          python3 tests/contract/test_release_signing_adversarial.py
+      - name: Fail-Closed Gate — Unverified Multi-Arch Buildx Collector Path (RUNNER_VERIFICATION_REQUIRED)
+        env:
+          REL_VER: ${{ steps.version.outputs.version }}
+          SOURCE_DATE_EPOCH: '1795651200'
+          TRIVY_PINNED_REF: 'aquasec/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb'
+        run: |
+          set -euo pipefail
+          echo "QUARANTINE_BLOCK [BUILDx_COLLECTOR_ALIGNMENT: RUNNER_VERIFICATION_REQUIRED]:" >&2
+          echo "Multi-arch docker-container Buildx export vs scripts/collect_container_supply_chain.py" >&2
+          echo "(pinned scanner ${TRIVY_PINNED_REF}) has not been runner-verified on ubuntu-latest." >&2
+          echo "Failing closed so unverified multi-arch candidate builds cannot be reported as passing." >&2
+          echo "Signing (A5-A), Rekor disclosure (A5-B), GitHub Release (AUTH-04), and OCI publish (AUTH-05) remain disabled." >&2
+          exit 1

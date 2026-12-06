@@ -1,0 +1,15 @@
+id: com.ferqora.examples.shipping-labels
+name: Express Carrier Label Connector
+version: 1.0.0
+sdk: ">=1.0.0 <2.0.0"
+homepage_url: https://labels.ferqora.app
+webhook_target_url: https://labels.ferqora.app/webhooks/v1/events
+permissions:
+  - orders.read
+  - fulfillments.write
+subscriptions:
+  - order.placed.v1
+  - fulfillment.created.v1
+admin_navigation:
+  - title: Carrier Labels
+    path: /apps/com.ferqora.examples.shipping-labels

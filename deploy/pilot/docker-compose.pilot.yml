@@ -1,0 +1,97 @@
+# =============================================================================
+# FERQORA Private Pilot Deployment Override (`deploy/pilot/docker-compose.pilot.yml`)
+#
+# Usage:
+#   docker compose --env-file deploy/pilot/.env \
+#     -f deploy/compose/docker-compose.yml \
+#     -f deploy/pilot/docker-compose.pilot.yml up -d --build --wait
+#
+# Isolation & Hardening Guarantees:
+#   - Dedicated pilot database (`ferqora_pilot`) and isolated volume (`pgdata_pilot`)
+#   - Strict production fail-closed config (`FERQORA_ENV=production`)
+#   - PostgreSQL remains strictly private on `ferqora_internal` (zero host ports)
+#   - Reverse proxy defaults to private loopback binding (`127.0.0.1:18080`) with
+#     `X-Robots-Tag: noindex, nofollow` and strict auth/lookup rate limits
+#   - Explicit CPU, memory, and PID limits across all application containers
+# =============================================================================
+services:
+  postgres:
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ferqora_pilot}
+    volumes:
+      - pgdata_pilot:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+          pids: 256
+
+  migrate:
+    environment:
+      FERQORA_ENV: production
+      DATABASE_URL: postgres://${POSTGRES_USER:-ferqora}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-ferqora_pilot}
+      POSTGRES_RUNTIME_USER: ${POSTGRES_RUNTIME_USER:?POSTGRES_RUNTIME_USER is required}
+      POSTGRES_RUNTIME_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?POSTGRES_RUNTIME_PASSWORD is required}
+    deploy:
+      resources:
+        limits:
+          pids: 64
+
+  ferqora-api:
+    environment:
+      FERQORA_ENV: production
+      DATABASE_URL: postgres://${POSTGRES_RUNTIME_USER:?POSTGRES_RUNTIME_USER is required}:${POSTGRES_RUNTIME_PASSWORD:?POSTGRES_RUNTIME_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-ferqora_pilot}
+      FERQORA_RUN_MIGRATIONS_ON_STARTUP: "false"
+      FERQORA_TELEMETRY_OPT_IN: "false"
+      RUST_LOG: ${RUST_LOG:-info,sqlx=warn}
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512m
+          pids: 256
+
+  ferqora-worker:
+    environment:
+      FERQORA_ENV: production
+      DATABASE_URL: postgres://${POSTGRES_RUNTIME_USER:?POSTGRES_RUNTIME_USER is required}:${POSTGRES_RUNTIME_PASSWORD:?POSTGRES_RUNTIME_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-ferqora_pilot}
+      FERQORA_RUN_MIGRATIONS_ON_STARTUP: "false"
+      RUST_LOG: ${RUST_LOG:-info,sqlx=warn}
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256m
+          pids: 128
+
+  admin:
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128m
+          pids: 64
+
+  storefront:
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128m
+          pids: 64
+
+  proxy:
+    ports: !override
+      - "${FERQORA_HTTP_BIND:-127.0.0.1}:${FERQORA_HTTP_PORT:-18080}:8080"
+    volumes:
+      - ../pilot/proxy/pilot-proxy.conf:/etc/nginx/nginx.conf:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128m
+          pids: 128
+
+volumes:
+  pgdata_pilot:

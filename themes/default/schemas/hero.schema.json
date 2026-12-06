@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ferqora.app/schemas/theme/hero.v1.json",
+  "title": "Hero Section Schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["heading", "cta_label", "cta_path"],
+  "properties": {
+    "eyebrow": { "type": "string", "maxLength": 60 },
+    "heading": { "type": "string", "minLength": 2, "maxLength": 140 },
+    "subheading": { "type": "string", "maxLength": 280 },
+    "cta_label": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "cta_path": { "type": "string", "pattern": "^/[a-zA-Z0-9/_-]*$" },
+    "image_url": { "type": "string", "format": "uri" },
+    "image_alt": { "type": "string", "maxLength": 160 }
+  }
+}

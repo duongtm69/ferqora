@@ -1,0 +1,1760 @@
+openapi: 3.1.0
+info:
+  title: FERQORA Commerce Platform API
+  version: 1.0.0
+  summary: Contract-first REST API for Storefront, Merchant Admin, and Scoped Integrations
+  description: >-
+    Production OpenAPI 3.1 contract for FERQORA v1.0. Enforces integer minor-unit
+    Money types, cursor pagination, structured RFC9457-style error envelopes,
+    store-scoped authorization, and mandatory Idempotency-Key headers on all
+    mutating financial, inventory, checkout, and fulfillment operations.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: https://api.ferqora.app/api/v1
+    description: Reference Managed / Production API Endpoint
+  - url: http://localhost:8080/api/v1
+    description: Local Self-Hosted Development Endpoint
+
+tags:
+  - name: StorefrontCatalog
+    description: Public catalog, categories, and theme configuration
+  - name: StorefrontCart
+    description: Anonymous and authenticated shopping carts
+  - name: StorefrontCheckout
+    description: Server-authoritative quotes, inventory reservations, and idempotent checkout commit
+  - name: StorefrontCustomer
+    description: Customer accounts, order history, and guest lookup
+  - name: PaymentWebhooks
+    description: Cryptographically verified payment provider webhook ingress
+  - name: AdminAuth
+    description: Staff login, TOTP MFA verification, and step-up privilege elevation
+  - name: AdminStore
+    description: Store settings, channels, and guided onboarding wizard
+  - name: AdminCatalog
+    description: Product, variant, media, and pricing management
+  - name: AdminInventory
+    description: Stock balances, reservations, and audited ledger adjustments
+  - name: AdminOrders
+    description: Order management, captures, cancellations, fulfillments, returns, and refunds
+  - name: AdminPromotions
+    description: Promotions and atomic coupon code management
+  - name: AdminCustomers
+    description: Customer management and GDPR privacy anonymization
+  - name: AdminThemesAndApps
+    description: Theme settings, out-of-process apps, webhook DLQ replay, and audit logs
+  - name: Integrations
+    description: Scoped third-party app and ERP/WMS integration endpoints
+
+paths:
+  # ===========================================================================
+  # STOREFRONT API (/api/v1/storefront/*)
+  # ===========================================================================
+  /storefront/products:
+    get:
+      operationId: storefrontListProducts
+      tags: [StorefrontCatalog]
+      summary: List published products for the current store channel
+      security:
+        - storefrontPublishableKey: []
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - in: query
+          name: category_handle
+          schema: { type: string }
+        - in: query
+          name: q
+          description: Trigram/full-text search query
+          schema: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: Paginated list of published products
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Product' }
+                  next_cursor:
+                    type: [string, 'null']
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /storefront/products/{handle}:
+    get:
+      operationId: storefrontGetProductByHandle
+      tags: [StorefrontCatalog]
+      summary: Get a single published product by URL handle
+      security:
+        - storefrontPublishableKey: []
+      parameters:
+        - in: path
+          name: handle
+          required: true
+          schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]*$' }
+      responses:
+        '200':
+          description: Published product detail with variants and prices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /storefront/categories:
+    get:
+      operationId: storefrontListCategories
+      tags: [StorefrontCatalog]
+      summary: List active categories for navigation and filtering
+      security:
+        - storefrontPublishableKey: []
+      responses:
+        '200':
+          description: Active categories
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Category' }
+
+  /storefront/theme:
+    get:
+      operationId: storefrontGetActiveTheme
+      tags: [StorefrontCatalog]
+      summary: Retrieve published theme tokens, navigation menus, and section configurations
+      security:
+        - storefrontPublishableKey: []
+      parameters:
+        - in: query
+          name: locale
+          schema: { type: string, default: 'en-US' }
+      responses:
+        '200':
+          description: Active theme configuration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThemeConfiguration' }
+
+  /storefront/carts:
+    post:
+      operationId: storefrontCreateCart
+      tags: [StorefrontCart]
+      summary: Create a new guest or customer shopping cart
+      security:
+        - storefrontPublishableKey: []
+        - customerBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currency]
+              properties:
+                currency: { $ref: '#/components/schemas/CurrencyCode' }
+                locale: { type: string, default: 'en-US' }
+                lines:
+                  type: array
+                  items:
+                    type: object
+                    required: [variant_id, quantity]
+                    properties:
+                      variant_id: { type: string, format: uuid }
+                      quantity: { type: integer, minimum: 1, maximum: 10000 }
+      responses:
+        '201':
+          description: Cart created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /storefront/carts/{cart_id}:
+    get:
+      operationId: storefrontGetCart
+      tags: [StorefrontCart]
+      summary: Get current cart state and server-calculated line totals
+      security:
+        - storefrontPublishableKey: []
+      parameters:
+        - $ref: '#/components/parameters/CartIdParam'
+        - $ref: '#/components/parameters/CartTokenHeader'
+      responses:
+        '200':
+          description: Current cart
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /storefront/carts/{cart_id}/lines:
+    post:
+      operationId: storefrontAddCartLine
+      tags: [StorefrontCart]
+      summary: Add or increment a variant line in the cart
+      security:
+        - storefrontPublishableKey: []
+      parameters:
+        - $ref: '#/components/parameters/CartIdParam'
+        - $ref: '#/components/parameters/CartTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [variant_id, quantity]
+              properties:
+                variant_id: { type: string, format: uuid }
+                quantity: { type: integer, minimum: 1, maximum: 10000 }
+                expected_version: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /storefront/carts/{cart_id}/lines/{line_id}:
+    patch:
+      operationId: storefrontUpdateCartLine
+      tags: [StorefrontCart]
+      summary: Update quantity of a cart line
+      security:
+        - storefrontPublishableKey: []
+      parameters:
+        - $ref: '#/components/parameters/CartIdParam'
+        - $ref: '#/components/parameters/CartTokenHeader'
+        - in: path
+          name: line_id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: { type: integer, minimum: 1, maximum: 10000 }
+                expected_version: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      operationId: storefrontRemoveCartLine
+      tags: [StorefrontCart]
+      summary: Remove a line from the cart
+      security:
+        - storefrontPublishableKey: []
+      parameters:
+        - $ref: '#/components/parameters/CartIdParam'
+        - $ref: '#/components/parameters/CartTokenHeader'
+        - in: path
+          name: line_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /storefront/carts/{cart_id}/coupons:
+    post:
+      operationId: storefrontApplyCoupon
+      tags: [StorefrontCart]
+      summary: Validate and attach a promotional coupon code to the cart
+      security:
+        - storefrontPublishableKey: []
+      parameters:
+        - $ref: '#/components/parameters/CartIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, minLength: 3, maxLength: 64 }
+      responses:
+        '200':
+          description: Coupon applied and cart re-priced
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /storefront/checkouts:
+    post:
+      operationId: storefrontCreateOrQuoteCheckout
+      tags: [StorefrontCheckout]
+      summary: Create or update a checkout session from a cart and compute authoritative server quote
+      security:
+        - storefrontPublishableKey: []
+      parameters:
+        - $ref: '#/components/parameters/CartTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckoutQuoteRequest' }
+      responses:
+        '201':
+          description: Authoritative checkout quote with quote_fingerprint
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckoutSession' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /storefront/checkouts/{checkout_id}:
+    get:
+      operationId: storefrontGetCheckout
+      tags: [StorefrontCheckout]
+      summary: Retrieve checkout session status and quote breakdown
+      security:
+        - storefrontPublishableKey: []
+      parameters:
+        - $ref: '#/components/parameters/CheckoutIdParam'
+        - $ref: '#/components/parameters/CartTokenHeader'
+      responses:
+        '200':
+          description: Checkout session state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckoutSession' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /storefront/checkouts/{checkout_id}/confirm:
+    post:
+      operationId: storefrontConfirmCheckout
+      tags: [StorefrontCheckout]
+      summary: Atomically lock inventory, create immutable order snapshot, and initiate payment intent
+      security:
+        - storefrontPublishableKey: []
+      parameters:
+        - $ref: '#/components/parameters/CheckoutIdParam'
+        - $ref: '#/components/parameters/CartTokenHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckoutConfirmRequest' }
+      responses:
+        '202':
+          description: Checkout committed; payment intent initiated or completed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckoutConfirmResponse' }
+        '409':
+          description: Stale quote_fingerprint, insufficient inventory, or conflicting Idempotency-Key payload
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /storefront/orders/lookup:
+    get:
+      operationId: storefrontLookupGuestOrder
+      tags: [StorefrontCustomer]
+      summary: Retrieve order status using single-order guest lookup token
+      security:
+        - storefrontPublishableKey: []
+      parameters:
+        - in: query
+          name: order_number
+          required: true
+          schema: { type: string }
+        - in: query
+          name: token
+          required: true
+          schema: { type: string, minLength: 32 }
+      responses:
+        '200':
+          description: Order summary snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /integrations/payments/stripe/webhook:
+    post:
+      operationId: ingestStripePaymentWebhook
+      tags: [PaymentWebhooks]
+      summary: Dedicated Stripe webhook route verifying raw-byte Stripe-Signature (t=...,v1=...) within 300s tolerance
+      security: []
+      parameters:
+        - in: header
+          name: Stripe-Signature
+          required: true
+          description: Stripe webhook signature header (t=<unix_timestamp>,v1=<hmac_sha256_hex>)
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Webhook verified and processed, deduplicated, or ignored out-of-order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received, deduplicated, disposition, provider_event_id]
+                properties:
+                  received: { type: boolean }
+                  deduplicated: { type: boolean }
+                  disposition:
+                    type: string
+                    enum: [processed, deduplicated, ignored_out_of_order, conflict_manual_review_required]
+                  provider_event_id: { type: string }
+                  order_id: { type: [string, 'null'], format: uuid }
+                  order_status: { type: [string, 'null'] }
+                  payment_status: { type: [string, 'null'] }
+        '400':
+          description: Invalid or missing Stripe-Signature or timestamp outside 300s tolerance
+
+  /storefront/webhooks/payments/{provider}:
+    post:
+      operationId: ingestPaymentProviderWebhook
+      tags: [PaymentWebhooks]
+      summary: Receive, cryptographically verify, deduplicate, and process payment webhooks
+      security: []
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema:
+            type: string
+            enum: [stripe_v1, vnpay_v1]
+        - in: header
+          name: Stripe-Signature
+          required: false
+          schema: { type: string }
+        - in: header
+          name: X-Webhook-Signature
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Webhook verified and processed (or safely deduplicated)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received, deduplicated]
+                properties:
+                  received: { type: boolean }
+                  deduplicated: { type: boolean }
+        '400':
+          description: Invalid cryptographic signature or expired timestamp
+
+  # ===========================================================================
+  # MERCHANT ADMIN API (/api/v1/admin/*)
+  # ===========================================================================
+  /admin/auth/login:
+    post:
+      operationId: adminLogin
+      tags: [AdminAuth]
+      summary: Authenticate staff credentials and initiate MFA challenge
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password, minLength: 12 }
+      responses:
+        '200':
+          description: Password verified; requires TOTP verification if MFA enabled
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session_id, mfa_required]
+                properties:
+                  session_id: { type: string, format: uuid }
+                  mfa_required: { type: boolean }
+                  access_token: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /admin/auth/mfa/verify:
+    post:
+      operationId: adminVerifyMfa
+      tags: [AdminAuth]
+      summary: Complete TOTP MFA challenge and issue active admin session
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [totp_code]
+              properties:
+                totp_code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: MFA verified; session active
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfa_verified, step_up_verified_until]
+                properties:
+                  mfa_verified: { type: boolean }
+                  step_up_verified_until: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /admin/store:
+    get:
+      operationId: adminGetStore
+      tags: [AdminStore]
+      summary: Get current store settings and onboarding readiness status
+      security:
+        - adminBearer: []
+      responses:
+        '200':
+          description: Store configuration and readiness checklist
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StoreAdminView' }
+    patch:
+      operationId: adminUpdateStore
+      tags: [AdminStore]
+      summary: Update store settings, currency, locale, or tax mode
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                legal_name: { type: string }
+                default_locale: { type: string }
+                timezone: { type: string }
+                tax_inclusive_pricing: { type: boolean }
+      responses:
+        '200':
+          description: Updated store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StoreAdminView' }
+
+  /admin/products:
+    get:
+      operationId: adminListProducts
+      tags: [AdminCatalog]
+      summary: List all products (draft, active, archived) for merchant admin
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [draft, active, archived]
+      responses:
+        '200':
+          description: Paginated admin product list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Product' }
+                  next_cursor: { type: [string, 'null'] }
+    post:
+      operationId: adminCreateProduct
+      tags: [AdminCatalog]
+      summary: Create a new product with options, variants, and prices
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminCreateProductRequest' }
+      responses:
+        '201':
+          description: Product created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/products/{product_id}:
+    get:
+      operationId: adminGetProduct
+      tags: [AdminCatalog]
+      summary: Get product by ID
+      security:
+        - adminBearer: []
+      parameters:
+        - in: path
+          name: product_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Product detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: adminUpdateProduct
+      tags: [AdminCatalog]
+      summary: Update product attributes or publish status with optimistic version check
+      security:
+        - adminBearer: []
+      parameters:
+        - in: path
+          name: product_id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_version]
+              properties:
+                title: { type: string }
+                handle: { type: string }
+                description_html: { type: string }
+                status: { type: string, enum: [draft, active, archived] }
+                expected_version: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Updated product
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/inventory/balances:
+    get:
+      operationId: adminListInventoryBalances
+      tags: [AdminInventory]
+      summary: List inventory balances across locations
+      security:
+        - adminBearer: []
+      parameters:
+        - in: query
+          name: location_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: low_stock_only
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Inventory balances
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/InventoryBalance' }
+
+  /admin/inventory/adjustments:
+    post:
+      operationId: adminAdjustInventory
+      tags: [AdminInventory]
+      summary: Record an atomic manual stock adjustment in the inventory ledger
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [variant_id, location_id, quantity_delta, reason]
+              properties:
+                variant_id: { type: string, format: uuid }
+                location_id: { type: string, format: uuid }
+                quantity_delta: { type: integer }
+                reason: { type: string, minLength: 3, maxLength: 255 }
+      responses:
+        '200':
+          description: Updated inventory balance and ledger entry ID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryBalance' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /admin/orders:
+    get:
+      operationId: adminListOrders
+      tags: [AdminOrders]
+      summary: List store orders with orthogonal status filters
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - in: query
+          name: order_status
+          schema: { type: string, enum: [draft, placed, confirmed, completed, cancelled] }
+        - in: query
+          name: payment_status
+          schema: { type: string, enum: [pending, authorized, partially_paid, paid, partially_refunded, refunded, voided, failed] }
+        - in: query
+          name: fulfillment_status
+          schema: { type: string, enum: [unfulfilled, partially_fulfilled, fulfilled, cancelled] }
+      responses:
+        '200':
+          description: Paginated orders
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Order' }
+                  next_cursor: { type: [string, 'null'] }
+
+  /admin/orders/{order_id}:
+    get:
+      operationId: adminGetOrder
+      tags: [AdminOrders]
+      summary: Get complete order snapshot, ledger transactions, fulfillments, and audit events
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/OrderIdParam'
+      responses:
+        '200':
+          description: Authorized order snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/orders/{order_id}/cancel:
+    post:
+      operationId: adminCancelOrder
+      tags: [AdminOrders]
+      summary: Cancel an unshipped order, release reservations, and void/refund payment
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/OrderIdParam'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Order cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/orders/{order_id}/fulfillments:
+    post:
+      operationId: adminCreateFulfillment
+      tags: [AdminOrders]
+      summary: Create a partial or full fulfillment and record carrier tracking
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/OrderIdParam'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateFulfillmentRequest' }
+      responses:
+        '201':
+          description: Fulfillment created and stock deducted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Fulfillment' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/orders/{order_id}/payments/manual-confirm:
+    post:
+      operationId: adminConfirmManualPayment
+      tags: [AdminOrders]
+      summary: Confirm a manual payment (manual_v1) with step-up MFA, RBAC (payments.manage), and audit evidence reference
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/OrderIdParam'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+        - in: header
+          name: X-Step-Up-Verified
+          required: true
+          description: Confirmation that session has an active MFA step-up window
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [evidence_reference]
+              properties:
+                evidence_reference: { type: string, minLength: 3, maxLength: 255 }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Manual payment verified, reservation committed, and order confirmed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [order_id, payment_intent_id, order_status, payment_status, evidence_reference, verified_by_staff_id]
+                properties:
+                  order_id: { type: string, format: uuid }
+                  payment_intent_id: { type: string, format: uuid }
+                  order_status: { type: string, enum: [confirmed] }
+                  payment_status: { type: string, enum: [paid] }
+                  evidence_reference: { type: string }
+                  verified_by_staff_id: { type: string, format: uuid }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/orders/{order_id}/refunds:
+    post:
+      operationId: adminCreateRefund
+      tags: [AdminOrders]
+      summary: Initiate a bounded partial or full refund (requires step-up MFA verification)
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/OrderIdParam'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+        - in: header
+          name: X-Step-Up-Verified
+          required: true
+          description: Confirmation that session has an active MFA step-up window
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateRefundRequest' }
+      responses:
+        '201':
+          description: Refund created within captured ceiling
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Refund' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Cumulative refund exceeds captured amount or conflicting Idempotency-Key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+
+  /admin/orders/{order_id}/returns:
+    post:
+      operationId: adminCreateReturn
+      tags: [AdminOrders]
+      summary: Create a Return Merchandise Authorization (RMA) for shipped order lines
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/OrderIdParam'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateReturnRequest' }
+      responses:
+        '201':
+          description: Return created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnRecord' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/promotions:
+    get:
+      operationId: adminListPromotions
+      tags: [AdminPromotions]
+      summary: List store promotions and coupon rules
+      security:
+        - adminBearer: []
+      responses:
+        '200':
+          description: Promotions list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Promotion' }
+    post:
+      operationId: adminCreatePromotion
+      tags: [AdminPromotions]
+      summary: Create a promotion and optional coupon code
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePromotionRequest' }
+      responses:
+        '201':
+          description: Promotion created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Promotion' }
+
+  /admin/customers/{customer_id}/anonymize:
+    post:
+      operationId: adminAnonymizeCustomer
+      tags: [AdminCustomers]
+      summary: Anonymize customer PII for GDPR/privacy erasure while preserving immutable order accounting totals
+      security:
+        - adminBearer: []
+      parameters:
+        - in: path
+          name: customer_id
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      responses:
+        '200':
+          description: Customer PII scrubbed and audit event recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [customer_id, status, anonymized_at]
+                properties:
+                  customer_id: { type: string, format: uuid }
+                  status: { type: string, enum: [anonymized] }
+                  anonymized_at: { type: string, format: date-time }
+
+  /admin/apps:
+    get:
+      operationId: adminListInstalledApps
+      tags: [AdminThemesAndApps]
+      summary: List installed out-of-process extension apps and granted scopes
+      security:
+        - adminBearer: []
+      responses:
+        '200':
+          description: Installed apps
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/InstalledApp' }
+    post:
+      operationId: adminInstallApp
+      tags: [AdminThemesAndApps]
+      summary: Install an extension app from a validated manifest and grant explicit permission scopes
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstallAppRequest' }
+      responses:
+        '201':
+          description: App installed and credentials generated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstalledApp' }
+
+  /admin/audit-events:
+    get:
+      operationId: adminListAuditEvents
+      tags: [AdminThemesAndApps]
+      summary: Query immutable security and financial audit log
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditEvent' }
+                  next_cursor: { type: [string, 'null'] }
+
+  # ===========================================================================
+  # SCOPED INTEGRATIONS API (/api/v1/integrations/*)
+  # ===========================================================================
+  /integrations/orders:
+    get:
+      operationId: integrationListOrders
+      tags: [Integrations]
+      summary: Read store orders using scoped app token (orders.read)
+      security:
+        - integrationBearer: [orders.read]
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Paginated orders for ERP/WMS sync
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Order' }
+                  next_cursor: { type: [string, 'null'] }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /integrations/orders/{order_id}/fulfillments:
+    post:
+      operationId: integrationCreateFulfillment
+      tags: [Integrations]
+      summary: Submit fulfillment and tracking from 3PL/WMS app (fulfillments.write)
+      security:
+        - integrationBearer: [fulfillments.write]
+      parameters:
+        - $ref: '#/components/parameters/OrderIdParam'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateFulfillmentRequest' }
+      responses:
+        '201':
+          description: Fulfillment created by integration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Fulfillment' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /integrations/inventory/balances:
+    put:
+      operationId: integrationSyncInventoryBalance
+      tags: [Integrations]
+      summary: Synchronize warehouse stock level from ERP (inventory.write)
+      security:
+        - integrationBearer: [inventory.write]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sku, location_code, on_hand, reason]
+              properties:
+                sku: { type: string }
+                location_code: { type: string }
+                on_hand: { type: integer, minimum: 0 }
+                reason: { type: string }
+      responses:
+        '200':
+          description: Inventory balance synchronized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryBalance' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /integrations/webhooks/subscriptions:
+    get:
+      operationId: integrationListWebhookSubscriptions
+      tags: [Integrations]
+      summary: List active webhook subscriptions for the authenticated app
+      security:
+        - integrationBearer: []
+      responses:
+        '200':
+          description: App webhook subscriptions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/WebhookSubscription' }
+    post:
+      operationId: integrationCreateWebhookSubscription
+      tags: [Integrations]
+      summary: Register a new HTTPS webhook subscription for an allowed event type
+      security:
+        - integrationBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_type, target_url]
+              properties:
+                event_type:
+                  type: string
+                  enum:
+                    - product.published.v1
+                    - order.placed.v1
+                    - payment.captured.v1
+                    - fulfillment.created.v1
+                    - refund.succeeded.v1
+                target_url:
+                  type: string
+                  format: uri
+                  pattern: '^https://'
+      responses:
+        '201':
+          description: Webhook subscription created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebhookSubscription' }
+
+components:
+  securitySchemes:
+    storefrontPublishableKey:
+      type: apiKey
+      in: header
+      name: X-Ferqora-Publishable-Key
+      description: Channel-scoped public key safe for storefront browser usage
+    customerBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    adminBearer:
+      type: http
+      scheme: bearer
+      description: Short-lived MFA-verified staff session token
+    integrationBearer:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://api.ferqora.app/api/v1/integrations/oauth/token
+          scopes:
+            catalog.read: Read products, variants, and categories
+            catalog.write: Create and update catalog items
+            inventory.read: Read stock balances and locations
+            inventory.write: Adjust warehouse stock balances
+            orders.read: Read orders and line items
+            fulfillments.write: Create fulfillments and tracking numbers
+            customers.read: Read customer profiles (PII-scoped)
+
+  parameters:
+    CursorParam:
+      in: query
+      name: cursor
+      schema: { type: string }
+    LimitParam:
+      in: query
+      name: limit
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    CartIdParam:
+      in: path
+      name: cart_id
+      required: true
+      schema: { type: string, format: uuid }
+    CartTokenHeader:
+      in: header
+      name: X-Ferqora-Cart-Token
+      required: true
+      description: Capability token issued when creating a guest cart to enforce guest cart ownership
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 255
+    CheckoutIdParam:
+      in: path
+      name: checkout_id
+      required: true
+      schema: { type: string, format: uuid }
+    OrderIdParam:
+      in: path
+      name: order_id
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKeyHeader:
+      in: header
+      name: Idempotency-Key
+      required: true
+      description: Client-generated UUID or high-entropy key (8-255 chars) for safe retries
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 255
+
+  responses:
+    BadRequest:
+      description: Validation or malformed request error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Unauthorized:
+      description: Missing or invalid authentication credentials
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Forbidden:
+      description: Insufficient permissions or store scope violation
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    NotFound:
+      description: Resource not found within current store scope
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Conflict:
+      description: Optimistic concurrency, state machine transition, or idempotency conflict
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    UnprocessableEntity:
+      description: Domain invariant violation (e.g. insufficient stock, expired coupon)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+
+  schemas:
+    CurrencyCode:
+      type: string
+      pattern: '^[A-Z]{3}$'
+      examples: [USD, EUR, VND, GBP, KWD]
+
+    Money:
+      type: object
+      required: [amount_minor, currency]
+      properties:
+        amount_minor:
+          type: integer
+          format: int64
+          description: Amount in integer minor units (e.g. 1999 = $19.99 USD, 250000 = 250,000 VND)
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+
+    ApiError:
+      type: object
+      required: [code, message, request_id]
+      properties:
+        code:
+          type: string
+          examples: [QUOTE_STALE, INSUFFICIENT_STOCK, REFUND_EXCEEDS_CAPTURED_AMOUNT, IDEMPOTENCY_PAYLOAD_MISMATCH]
+        message:
+          type: string
+        request_id:
+          type: string
+          format: uuid
+        details:
+          type: object
+          additionalProperties: true
+
+    Address:
+      type: object
+      required: [recipient_name, line1, city, postal_code, country_code]
+      properties:
+        recipient_name: { type: string, minLength: 1, maxLength: 200 }
+        company: { type: [string, 'null'] }
+        line1: { type: string, minLength: 1, maxLength: 255 }
+        line2: { type: [string, 'null'] }
+        city: { type: string, minLength: 1, maxLength: 120 }
+        region_code: { type: [string, 'null'] }
+        postal_code: { type: string, minLength: 1, maxLength: 32 }
+        country_code: { type: string, pattern: '^[A-Z]{2}$' }
+        phone: { type: [string, 'null'] }
+
+    Category:
+      type: object
+      required: [id, handle, name, position]
+      properties:
+        id: { type: string, format: uuid }
+        parent_id: { type: [string, 'null'], format: uuid }
+        handle: { type: string }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        position: { type: integer }
+
+    ProductVariant:
+      type: object
+      required: [id, product_id, sku, title, price, available_for_sale, requires_shipping]
+      properties:
+        id: { type: string, format: uuid }
+        product_id: { type: string, format: uuid }
+        sku: { type: string }
+        barcode: { type: [string, 'null'] }
+        title: { type: string }
+        price: { $ref: '#/components/schemas/Money' }
+        compare_at_price:
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        available_for_sale: { type: boolean }
+        available_quantity: { type: integer }
+        requires_shipping: { type: boolean }
+        options:
+          type: object
+          additionalProperties: { type: string }
+
+    Product:
+      type: object
+      required: [id, store_id, title, handle, status, tax_class, variants, version]
+      properties:
+        id: { type: string, format: uuid }
+        store_id: { type: string, format: uuid }
+        title: { type: string }
+        subtitle: { type: [string, 'null'] }
+        handle: { type: string }
+        description_html: { type: [string, 'null'] }
+        status: { type: string, enum: [draft, active, archived] }
+        tax_class: { type: string, enum: [standard, reduced, zero, exempt] }
+        variants:
+          type: array
+          items: { $ref: '#/components/schemas/ProductVariant' }
+        version: { type: integer, format: int64 }
+        published_at: { type: [string, 'null'], format: date-time }
+
+    AdminCreateProductRequest:
+      type: object
+      required: [title, handle, variants]
+      properties:
+        title: { type: string, minLength: 1 }
+        handle: { type: string, pattern: '^[a-z0-9][a-z0-9-]*$' }
+        description_html: { type: string }
+        status: { type: string, enum: [draft, active], default: draft }
+        tax_class: { type: string, enum: [standard, reduced, zero, exempt], default: standard }
+        variants:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [sku, title, price]
+            properties:
+              sku: { type: string }
+              title: { type: string }
+              price: { $ref: '#/components/schemas/Money' }
+              requires_shipping: { type: boolean, default: true }
+              track_inventory: { type: boolean, default: true }
+              allow_backorder: { type: boolean, default: false }
+
+    InventoryBalance:
+      type: object
+      required: [id, variant_id, location_id, on_hand, reserved, allocated, available_to_sell, allow_backorder, version]
+      properties:
+        id: { type: string, format: uuid }
+        variant_id: { type: string, format: uuid }
+        location_id: { type: string, format: uuid }
+        on_hand: { type: integer, format: int64 }
+        reserved: { type: integer, format: int64 }
+        allocated: { type: integer, format: int64 }
+        available_to_sell: { type: integer, format: int64 }
+        allow_backorder: { type: boolean }
+        version: { type: integer, format: int64 }
+
+    CartLine:
+      type: object
+      required: [id, variant_id, sku, title, quantity, unit_price, line_subtotal]
+      properties:
+        id: { type: string, format: uuid }
+        variant_id: { type: string, format: uuid }
+        sku: { type: string }
+        title: { type: string }
+        quantity: { type: integer, minimum: 1 }
+        unit_price: { $ref: '#/components/schemas/Money' }
+        line_subtotal: { $ref: '#/components/schemas/Money' }
+
+    Cart:
+      type: object
+      required: [id, store_id, currency, status, lines, subtotal, discount_total, version]
+      properties:
+        id: { type: string, format: uuid }
+        store_id: { type: string, format: uuid }
+        currency: { $ref: '#/components/schemas/CurrencyCode' }
+        status: { type: string, enum: [open, converted, abandoned, expired] }
+        coupon_code: { type: [string, 'null'] }
+        cart_token:
+          type: [string, 'null']
+          description: Returned once on POST /storefront/carts; required in X-Ferqora-Cart-Token on subsequent guest cart calls
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/CartLine' }
+        subtotal: { $ref: '#/components/schemas/Money' }
+        discount_total: { $ref: '#/components/schemas/Money' }
+        version: { type: integer, format: int64 }
+
+    CheckoutQuoteRequest:
+      type: object
+      required: [cart_id, customer_email]
+      properties:
+        cart_id: { type: string, format: uuid }
+        customer_email: { type: string, format: email }
+        shipping_address: { $ref: '#/components/schemas/Address' }
+        billing_address: { $ref: '#/components/schemas/Address' }
+        shipping_method_id: { type: [string, 'null'], format: uuid }
+
+    CheckoutSession:
+      type: object
+      required: [id, cart_id, status, currency, subtotal, discount_total, shipping_total, tax_total, grand_total, quote_fingerprint, expires_at, version]
+      properties:
+        id: { type: string, format: uuid }
+        cart_id: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [open, quoted, payment_pending, requires_action, completed, expired, cancelled]
+        currency: { $ref: '#/components/schemas/CurrencyCode' }
+        subtotal: { $ref: '#/components/schemas/Money' }
+        discount_total: { $ref: '#/components/schemas/Money' }
+        shipping_total: { $ref: '#/components/schemas/Money' }
+        tax_total: { $ref: '#/components/schemas/Money' }
+        grand_total: { $ref: '#/components/schemas/Money' }
+        quote_fingerprint:
+          type: string
+          description: SHA-256 hex digest of canonicalized quote parameters
+        expires_at: { type: string, format: date-time }
+        version: { type: integer, format: int64 }
+
+    CheckoutConfirmRequest:
+      type: object
+      required: [quote_fingerprint, payment_provider]
+      properties:
+        quote_fingerprint: { type: string, minLength: 64, maxLength: 64 }
+        payment_provider:
+          type: string
+          enum: [stripe_v1, manual_v1, vnpay_v1]
+        return_url: { type: string, format: uri }
+
+    CheckoutConfirmResponse:
+      type: object
+      required: [checkout_id, order_id, order_number, status, payment_intent_id]
+      properties:
+        checkout_id: { type: string, format: uuid }
+        order_id: { type: string, format: uuid }
+        order_number: { type: string }
+        status:
+          type: string
+          enum: [payment_pending, requires_action, completed]
+        payment_intent_id: { type: string, format: uuid }
+        provider_client_secret: { type: [string, 'null'] }
+        redirect_url: { type: [string, 'null'], format: uri }
+
+    OrderLine:
+      type: object
+      required: [id, sku_snapshot, name_snapshot, quantity, unit_amount, subtotal_amount, discount_amount, tax_amount, total_amount]
+      properties:
+        id: { type: string, format: uuid }
+        variant_id: { type: [string, 'null'], format: uuid }
+        sku_snapshot: { type: string }
+        name_snapshot: { type: string }
+        quantity: { type: integer, minimum: 1 }
+        unit_amount: { $ref: '#/components/schemas/Money' }
+        subtotal_amount: { $ref: '#/components/schemas/Money' }
+        discount_amount: { $ref: '#/components/schemas/Money' }
+        tax_amount: { $ref: '#/components/schemas/Money' }
+        total_amount: { $ref: '#/components/schemas/Money' }
+
+    Order:
+      type: object
+      required:
+        - id
+        - store_id
+        - order_number
+        - customer_email
+        - order_status
+        - payment_status
+        - fulfillment_status
+        - return_status
+        - subtotal
+        - discount_total
+        - shipping_total
+        - tax_total
+        - total
+        - lines
+        - placed_at
+      properties:
+        id: { type: string, format: uuid }
+        store_id: { type: string, format: uuid }
+        order_number: { type: string }
+        customer_email: { type: string, format: email }
+        order_status: { type: string, enum: [draft, placed, confirmed, completed, cancelled] }
+        payment_status: { type: string, enum: [pending, authorized, partially_paid, paid, partially_refunded, refunded, voided, failed] }
+        fulfillment_status: { type: string, enum: [unfulfilled, partially_fulfilled, fulfilled, cancelled] }
+        return_status: { type: string, enum: [none, return_requested, partially_returned, returned] }
+        subtotal: { $ref: '#/components/schemas/Money' }
+        discount_total: { $ref: '#/components/schemas/Money' }
+        shipping_total: { $ref: '#/components/schemas/Money' }
+        tax_total: { $ref: '#/components/schemas/Money' }
+        total: { $ref: '#/components/schemas/Money' }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/OrderLine' }
+        placed_at: { type: string, format: date-time }
+
+    CreateFulfillmentRequest:
+      type: object
+      required: [location_id, lines]
+      properties:
+        location_id: { type: string, format: uuid }
+        carrier: { type: string }
+        tracking_number: { type: string }
+        tracking_url: { type: string, format: uri }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [order_line_id, quantity]
+            properties:
+              order_line_id: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1 }
+
+    Fulfillment:
+      type: object
+      required: [id, order_id, location_id, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        order_id: { type: string, format: uuid }
+        location_id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, allocated, packed, shipped, delivered, cancelled] }
+        carrier: { type: [string, 'null'] }
+        tracking_number: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+
+    CreateRefundRequest:
+      type: object
+      required: [payment_intent_id, amount, reason]
+      properties:
+        payment_intent_id: { type: string, format: uuid }
+        amount: { $ref: '#/components/schemas/Money' }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+
+    Refund:
+      type: object
+      required: [id, order_id, payment_intent_id, amount, status, reason, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        order_id: { type: string, format: uuid }
+        payment_intent_id: { type: string, format: uuid }
+        amount: { $ref: '#/components/schemas/Money' }
+        status: { type: string, enum: [requested, approved, processing, succeeded, failed, cancelled] }
+        reason: { type: string }
+        created_at: { type: string, format: date-time }
+
+    CreateReturnRequest:
+      type: object
+      required: [reason, lines]
+      properties:
+        reason: { type: string, minLength: 3 }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [order_line_id, quantity]
+            properties:
+              order_line_id: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1 }
+
+    ReturnRecord:
+      type: object
+      required: [id, order_id, rma_number, status, reason, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        order_id: { type: string, format: uuid }
+        rma_number: { type: string }
+        status: { type: string, enum: [requested, approved, in_transit, received, inspected, completed, rejected] }
+        reason: { type: string }
+        created_at: { type: string, format: date-time }
+
+    Promotion:
+      type: object
+      required: [id, name, discount_type, discount_value, active]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        discount_type: { type: string, enum: [percentage_bps, fixed_amount_minor, free_shipping] }
+        discount_value: { type: integer, format: int64 }
+        active: { type: boolean }
+
+    CreatePromotionRequest:
+      type: object
+      required: [name, discount_type, discount_value]
+      properties:
+        name: { type: string }
+        discount_type: { type: string, enum: [percentage_bps, fixed_amount_minor, free_shipping] }
+        discount_value: { type: integer, format: int64, minimum: 0 }
+        coupon_code: { type: string }
+        max_uses: { type: integer, minimum: 1 }
+
+    StoreAdminView:
+      type: object
+      required: [id, slug, name, default_currency, default_locale, timezone, tax_inclusive_pricing, status, onboarding_checklist]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        default_currency: { $ref: '#/components/schemas/CurrencyCode' }
+        default_locale: { type: string }
+        timezone: { type: string }
+        tax_inclusive_pricing: { type: boolean }
+        status: { type: string, enum: [onboarding, active, maintenance, suspended] }
+        onboarding_checklist:
+          type: object
+          required: [store_profile_complete, location_configured, tax_configured, shipping_configured, payment_configured, first_product_published]
+          properties:
+            store_profile_complete: { type: boolean }
+            location_configured: { type: boolean }
+            tax_configured: { type: boolean }
+            shipping_configured: { type: boolean }
+            payment_configured: { type: boolean }
+            first_product_published: { type: boolean }
+
+    ThemeConfiguration:
+      type: object
+      required: [theme_id, theme_version, locale, tokens, sections]
+      properties:
+        theme_id: { type: string }
+        theme_version: { type: string }
+        locale: { type: string }
+        tokens:
+          type: object
+          additionalProperties: true
+        sections:
+          type: object
+          additionalProperties: true
+
+    InstallAppRequest:
+      type: object
+      required: [app_identifier, name, version, sdk_constraint, permissions]
+      properties:
+        app_identifier: { type: string, pattern: '^[a-z0-9_.-]{3,100}$' }
+        name: { type: string }
+        version: { type: string }
+        sdk_constraint: { type: string }
+        permissions:
+          type: array
+          items: { type: string }
+
+    InstalledApp:
+      type: object
+      required: [id, app_identifier, name, version, status, permissions, installed_at]
+      properties:
+        id: { type: string, format: uuid }
+        app_identifier: { type: string }
+        name: { type: string }
+        version: { type: string }
+        status: { type: string, enum: [active, disabled, revoked] }
+        permissions:
+          type: array
+          items: { type: string }
+        installed_at: { type: string, format: date-time }
+
+    WebhookSubscription:
+      type: object
+      required: [id, event_type, target_url, active, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        event_type: { type: string }
+        target_url: { type: string, format: uri }
+        active: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    AuditEvent:
+      type: object
+      required: [id, actor_type, actor_id, action, target_type, target_id, request_id, occurred_at]
+      properties:
+        id: { type: string, format: uuid }
+        actor_type: { type: string, enum: [staff, customer, app, system, webhook] }
+        actor_id: { type: string }
+        action: { type: string }
+        target_type: { type: string }
+        target_id: { type: string }
+        request_id: { type: string }
+        occurred_at: { type: string, format: date-time }

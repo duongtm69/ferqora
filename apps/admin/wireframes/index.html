@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FERQORA Merchant Admin — Interactive Phase 0E Wireframes</title>
+  <style>
+    :root {
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --border-subtle: #E2E8F0;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --brand-primary: #0F766E;
+      --brand-hover: #115E59;
+      --text-on-brand: #FFFFFF;
+      --success-bg: #ECFDF5;
+      --success-text: #065F46;
+      --warning-bg: #FFFBEB;
+      --warning-text: #92400E;
+      --danger-bg: #FEF2F2;
+      --danger-text: #991B1B;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      min-height: 100vh;
+    }
+    aside {
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border-subtle);
+      padding: 24px 16px;
+    }
+    .brand { font-weight: 800; letter-spacing: -0.02em; font-size: 1.15rem; margin-bottom: 24px; color: var(--brand-primary); }
+    nav a {
+      display: block;
+      padding: 10px 12px;
+      border-radius: 6px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+    nav a.active, nav a:hover { background: var(--success-bg); color: var(--success-text); }
+    main { padding: 32px; max-width: 1280px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+    .badge-ok { background: var(--success-bg); color: var(--success-text); }
+    .badge-warn { background: var(--warning-bg); color: var(--warning-text); }
+    .badge-err { background: var(--danger-bg); color: var(--danger-text); }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-top: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td {
+      text-align: left;
+      padding: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 0.9rem;
+    }
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .btn {
+      background: var(--brand-primary);
+      color: var(--text-on-brand);
+      border: none;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--brand-hover); }
+  </style>
+</head>
+<body>
+  <aside aria-label="Merchant Admin Navigation">
+    <div class="brand">FERQORA ADMIN</div>
+    <nav>
+      <a href="#dashboard" class="active">Overview &amp; Readiness</a>
+      <a href="#orders">Orders &amp; Refunds</a>
+      <a href="#catalog">Products &amp; Inventory</a>
+      <a href="#themes">Themes &amp; Apps</a>
+      <a href="#audit">Security Audit Log</a>
+    </nav>
+  </aside>
+  <main>
+    <header>
+      <div>
+        <h1>Store Operations &amp; Order Ledger</h1>
+        <p style="color: var(--text-secondary); margin-top: 4px;">Store ID: <code class="num">store_01J9FERQORA</code> &bull; Currency: <code class="num">USD</code></p>
+      </div>
+      <div>
+        <span class="badge badge-ok">MFA STEP-UP ACTIVE</span>
+        <span class="badge badge-ok">PG16 ACID HEALTHY</span>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Key Performance Metrics">
+      <div class="card">
+        <div style="color: var(--text-secondary); font-size: 0.85rem;">Captured Revenue (Today)</div>
+        <div class="kpi-value">$14,820.50</div>
+      </div>
+      <div class="card">
+        <div style="color: var(--text-secondary); font-size: 0.85rem;">Confirmed Orders</div>
+        <div class="kpi-value">42</div>
+      </div>
+      <div class="card">
+        <div style="color: var(--text-secondary); font-size: 0.85rem;">Active Stock Reservations</div>
+        <div class="kpi-value">7 HELD</div>
+      </div>
+      <div class="card">
+        <div style="color: var(--text-secondary); font-size: 0.85rem;">Outbox / Webhook DLQ</div>
+        <div class="kpi-value">0 Failed</div>
+      </div>
+    </section>
+
+    <section id="orders" class="card" aria-label="Order Detail Snapshot">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h2>Order #FQ-10042 — Orthogonal State Inspector</h2>
+        <button class="btn" type="button">Issue Bounded Refund (Max $154.00)</button>
+      </div>
+      <div style="margin: 12px 0; display: flex; gap: 8px;">
+        <span class="badge badge-ok">ORDER: CONFIRMED</span>
+        <span class="badge badge-ok">PAYMENT: PARTIALLY_REFUNDED ($189.00 / -$35.00)</span>
+        <span class="badge badge-warn">FULFILLMENT: PARTIALLY_FULFILLED</span>
+        <span class="badge badge-ok">RETURN: NONE</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>SKU Snapshot</th>
+            <th>Product Title</th>
+            <th>Qty</th>
+            <th>Unit (Minor)</th>
+            <th>Tax</th>
+            <th>Line Total</th>
+            <th>Fulfillment</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="num">MW-HOOD-OBS-M</td>
+            <td>Merino Wool Travel Hoodie (M / Obsidian)</td>
+            <td class="num">1</td>
+            <td class="num">$145.00 (14500)</td>
+            <td class="num">$12.00</td>
+            <td class="num">$157.00</td>
+            <td><span class="badge badge-ok">SHIPPED</span></td>
+          </tr>
+          <tr>
+            <td class="num">MW-BEAN-OBS</td>
+            <td>Merino Beanie (Obsidian)</td>
+            <td class="num">1</td>
+            <td class="num">$35.00 (3500)</td>
+            <td class="num">$3.00</td>
+            <td class="num">$38.00</td>
+            <td><span class="badge badge-warn">UNFULFILLED</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

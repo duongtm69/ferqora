@@ -1,0 +1,23 @@
+# Local integration compose file connecting this isolated extension service to a
+# running FERQORA Community Edition instance. Supply secrets via `.env` (never commit `.env`).
+services:
+  extension-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: ${PORT:-8787}
+      FERQORA_API_BASE_URL: ${FERQORA_API_BASE_URL:-http://host.docker.internal:8080/api/v1}
+    ports:
+      - "127.0.0.1:${PORT:-8787}:8787"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
