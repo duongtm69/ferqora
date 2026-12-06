@@ -73,6 +73,7 @@ Then build with `APK_REPOSITORY_BASE="http://host.docker.internal:18080"` (or su
 
 | Path | Description |
 |---|---|
+| [docs/39-master-production-roadmap.md](docs/39-master-production-roadmap.md) | Master 5-Wave Production Roadmap (`Community GA` → `Community v1.1` → `Enterprise v2.0` → `FERQORA Cloud` → `Ecosystem & LTS`) |
 | [docs/38-self-hosted-community-edition-guide.md](docs/38-self-hosted-community-edition-guide.md) | Complete self-hosting, portable APK mirror, Docker Compose, TLS, backup/restore, upgrade/rollback & troubleshooting guide |
 | [docs/13-developer-setup-and-operations.md](docs/13-developer-setup-and-operations.md) | Developer setup, environment variables, workspace DAG, migrations & worker runbook |
 | [docs/00-gap-analysis-and-research.md](docs/00-gap-analysis-and-research.md) | Architecture gap analysis, comparative matrix & clean-room design ledger |
