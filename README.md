@@ -1,8 +1,8 @@
 # FERQORA — The Open Commerce Platform (Self-Hosted Community Edition)
 
 - **License:** Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE))
-- **Release Track:** Pre-1.0 Public Community Preview (`v0.5.14-preview.1` — **Source-Only / UNSIGNED**)
-- **Core Stack:** Rust (`MSRV 1.89.0`, 21 workspace crates, Axum + Tokio + SQLx) · PostgreSQL 16 (Schema `v18`) · React + TypeScript Admin & Storefront SPAs · Typed TypeScript SDKs (`@ferqora/sdk`, `@ferqora/theme-sdk`, `@ferqora/extension-sdk`)
+- **Release Track:** Pre-1.0 Public Community Preview (`v0.6.0-preview.1` — **Source-Only / UNSIGNED**)
+- **Core Stack:** Rust (`MSRV 1.89.0`, 21 workspace crates, Axum + Tokio + SQLx) · PostgreSQL 16 (Schema `v19`) · React + TypeScript Admin & Storefront SPAs · Typed TypeScript SDKs (`@ferqora/sdk`, `@ferqora/theme-sdk`, `@ferqora/extension-sdk`)
 
 > **Operating Model & Preview Notice:** FERQORA Self-Hosted Community Edition is open-source commerce software operated directly by each merchant/operator on their own infrastructure. Each merchant remains the sole Seller of Record and brings their own payment processor account (BYO Stripe or manual payment methods). This initial Community Preview is **source-only and unsigned** — pre-built public GHCR container images and cryptographically signed releases are not yet published.
 
@@ -19,7 +19,7 @@ See the complete, step-by-step **[Self-Hosted Community Edition Guide](docs/38-s
 git clone https://github.com/duongtm69/ferqora.git
 cd ./ferqora
 
-# Start a local PostgreSQL 16 instance and apply all migrations (v1..v18)
+# Start a local PostgreSQL 16 instance and apply all migrations (v1..v19)
 export DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5432/ferqora"
 cargo run --locked --bin ferqora -- migrate
 
@@ -58,11 +58,11 @@ Then build with `APK_REPOSITORY_BASE="http://host.docker.internal:18080"` (or su
 
 | Area | Status Today (Self-Hosted Community Edition) | Notes / Known Limitations |
 |---|---|---|
-| Core Commerce Engine (`apps/api`, `apps/worker`) | **Supported (Local/Self-Hosted)** | 21 Rust crates, 196 OpenAPI 3.1 operations (100% route parity), `SKIP LOCKED` worker, integer-only `Money` (`i64`), multi-tenant `(store_id, id)` isolation, atomic inventory & refund ceiling triggers |
+| Core Commerce Engine (`apps/api`, `apps/worker`) | **Supported (Local/Self-Hosted)** | 21 Rust crates, 202 OpenAPI 3.1 operations (100% route parity), `SKIP LOCKED` worker, integer-only `Money` (`i64`), multi-tenant `(store_id, id)` isolation, atomic inventory & refund ceiling triggers |
 | Auth, Staff RBAC & TOTP MFA | **Supported (Local/Self-Hosted)** | Argon2id password hashing, TOTP MFA, session management, step-up MFA, audit logging |
 | Admin & Storefront SPAs + SDKs | **Supported (Local/Self-Hosted)** | React + Vite SPAs (`WCAG 2.2 AA` verified tokens), `@ferqora/sdk`, `@ferqora/theme-sdk`, `@ferqora/extension-sdk` |
 | Payments (Manual & BYO Stripe) | **Test Mode Verified; Live Requires Operator Setup** | Stripe Test Mode verified; merchants operate their own BYO Stripe accounts & PCI DSS v4.0.1 SAQ A compliance |
-| Encrypted Backups & Restore | **Supported (Local CLI / Envelope v2)** | AEAD encrypted backup wrapper (`ferqora.backup.envelope.v2`), schema `v1..v18` up/down migrations |
+| Encrypted Backups & Restore | **Supported (Local CLI / Envelope v2)** | AEAD encrypted backup wrapper (`ferqora.backup.envelope.v2`), schema `v1..v19` up/down migrations |
 | Public Pre-Built GHCR Images & Signed Releases | **Not Yet Published (Roadmap)** | Build locally from source; keyless Sigstore/Rekor signing & public GHCR publication await separate release governance |
 | Automated Statutory E-Invoicing / VIES / Tax Filing | **Roadmap Only** | Deterministic integer tax engine included; merchants must configure local rates & statutory filing externally |
 | Hosted Multi-Tenant SaaS & Commercial Country Activation | **Not Active (Roadmap)** | All 249 ISO markets remain `pending_review` (`0` commercially activated) |
@@ -88,8 +88,8 @@ Then build with `APK_REPOSITORY_BASE="http://host.docker.internal:18080"` (or su
 | [docs/09-state-machines.md](docs/09-state-machines.md) | Formal state machines (`Checkout`, `InventoryReservation`, `PaymentIntent`, `Order`, `Refund`, `Fulfillment`, `Return`) |
 | [docs/10-design-system-and-wireframes.md](docs/10-design-system-and-wireframes.md) | 3-tier design tokens & WCAG 2.2 AA contrast verification |
 | [docs/11-permissions-and-isolation.md](docs/11-permissions-and-isolation.md) | Staff RBAC permission matrix, step-up MFA & tenant isolation |
-| [specs/openapi-v1.yaml](specs/openapi-v1.yaml) | OpenAPI 3.1.0 contract (163 paths, 196 operations) |
-| [db/migrations/](db/migrations/) | Deterministic PostgreSQL 16 up/down migrations (`0001`–`0018`) |
+| [specs/openapi-v1.yaml](specs/openapi-v1.yaml) | OpenAPI 3.1.0 contract (167 paths, 202 operations) |
+| [db/migrations/](db/migrations/) | Deterministic PostgreSQL 16 up/down migrations (`0001`–`0019`) |
 
 ---
 

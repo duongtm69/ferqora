@@ -119,6 +119,13 @@ async fn cli_doctor_and_storefront_key_creation_work_against_live_pg16() {
     let doctor = run_doctor(&vars, None).await;
     assert_eq!(doctor.overall, CheckStatus::Pass, "doctor: {doctor:?}");
     assert_eq!(doctor.expected_schema_version, LATEST_SCHEMA_VERSION);
+    assert!(
+        doctor
+            .checks
+            .iter()
+            .any(|c| c.id == "queue.email_deliveries" && c.status == CheckStatus::Pass),
+        "expected queue.email_deliveries PASS in doctor: {doctor:?}"
+    );
     let doctor_json = serde_json::to_string(&doctor).unwrap();
     assert!(!doctor_json.contains("cli_test_master_key"));
     assert!(!doctor_json.contains("cli_test_session_secret"));

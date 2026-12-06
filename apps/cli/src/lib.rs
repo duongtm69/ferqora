@@ -441,6 +441,28 @@ pub async fn run_doctor(
                                 ),
                             });
                         }
+                        if let Ok((email_dlq, email_stale)) = sqlx::query_as::<_, (i64, i64)>(
+                            "SELECT \
+                                COUNT(*) FILTER (WHERE status = 'dead_lettered'), \
+                                COUNT(*) FILTER (WHERE status IN ('queued', 'retry_scheduled') AND updated_at < now() - interval '15 minutes') \
+                             FROM email_deliveries",
+                        )
+                        .fetch_one(&pool)
+                        .await
+                        {
+                            let status = if email_dlq > 0 || email_stale > 0 {
+                                CheckStatus::Warning
+                            } else {
+                                CheckStatus::Pass
+                            };
+                            checks.push(DiagnosticCheck {
+                                id: "queue.email_deliveries".to_string(),
+                                status,
+                                message: format!(
+                                    "Email deliveries: dead_lettered={email_dlq}, stale_queued={email_stale}"
+                                ),
+                            });
+                        }
                     }
                 }
 

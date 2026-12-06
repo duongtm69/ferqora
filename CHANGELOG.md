@@ -2,7 +2,19 @@
 
 All notable changes to FERQORA are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-> **Publication Status Notice:** `v0.5.14-preview.1` is an **unsigned, source-only** Pre-1.0 Community Preview release. Pre-built public GHCR container images and cryptographically signed releases remain on the roadmap.
+> **Publication Status Notice:** `v0.6.0-preview.1` (and earlier `v0.5.14-preview.1`) are **unsigned, source-only** Pre-1.0 Community Preview releases. Pre-built public GHCR container images and cryptographically signed releases remain on the roadmap.
+
+## [0.6.0-preview.1] — 2026-12-06 (Wave 1 Community Release Candidate — Source-Only, Unsigned)
+
+### Added
+- **Schema Migration `0019` (`PostgreSQL 16` Schema `v19`) & `ferqora doctor` Email Queue Check (`M1.2`, `M1.4`):** Added `store_email_configs`, `email_deliveries` (`FOR UPDATE SKIP LOCKED` retry/DLQ + tombstone suppression + terminal PII ciphertext wipe), and `store_onboarding_states` with verified forward/down/forward migration roundtrips and `queue.email_deliveries` diagnostics in `ferqora doctor`.
+- **Transactional Email Notification Engine (`M1.2`):** Added SSRF-safe, CRLF-guarded `EmailTransportPort` (`ConsoleSink`, `SmtpEmailTransport` via `tokio-rustls`, and `ResendHttpsTransport`), `FQMF2` ChaCha20-Poly1305 encrypted SMTP/API credentials at rest, bilingual `en-US`/`vi-VN` HTML-escaped templates, outbox fan-out in `ferqora-worker`, Admin API endpoints (`/api/v1/admin/settings/notifications/email*`), `@ferqora/sdk` methods, and Admin UI (`/settings/notifications`).
+- **6-Step Guided Onboarding Wizard & Storefront JSON-LD SEO (`M1.3`):** Added `/api/v1/admin/onboarding` (`202` OpenAPI 3.1 operations, 100% Axum parity), Admin UI `/onboarding` wizard & Overview prompt, and Storefront JSON-LD (`WebSite`, `CollectionPage`, `BreadcrumbList`, `Product`/`Offer`) plus Twitter/OpenGraph SEO tags.
+- **Reproducible Wave 1 Verification Harness (`M1.3`, `M1.4`):** Added `scripts/benchmark_v1_kpi.py` (Storefront Read `p50 = 15.15ms` / `p95 = 34.69ms <= 150ms`, Checkout Confirm `p50 = 102.68ms` / `p95 = 259.91ms <= 350ms`, `5/5` confirmed / `20/20` rejected / `0` oversells in 25-way stock contention) and `scripts/run_wave1_ga_readiness_drill.py`.
+
+### Fixed & Optimized
+- **Storefront Read Tail Latency (`M1.3`):** Parallelized catalog variant/merchandising queries with `tokio::try_join!` in `ferqora-catalog`, combined store currency + sales-channel queries, and disabled redundant per-acquire SQLx `test_before_acquire` pings in `DbPoolConfig`.
+- **Dependency & CI Hygiene (`M1.1`):** Triaged Dependabot PRs and pinned SemVer-major ignore rules in `.github/dependabot.yml` to preserve MSRV `1.89.0`.
 
 ## [0.5.14-preview.1] — 2026-12-06 (Public OSS Community Preview — Source-Only, Unsigned)
 
