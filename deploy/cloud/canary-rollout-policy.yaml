@@ -1,0 +1,24 @@
+# FERQORA Cloud — Progressive Canary Rollout & /readyz Auto-Rollback Policy (Wave 4 M4.2)
+apiVersion: ferqora.cloud/v1alpha1
+kind: CanaryRolloutPolicy
+metadata:
+  name: tenant-cell-fleet-canary
+spec:
+  steps:
+    - weightPercent: 5
+      soakMinutes: 10
+    - weightPercent: 25
+      soakMinutes: 15
+    - weightPercent: 50
+      soakMinutes: 20
+    - weightPercent: 100
+      soakMinutes: 30
+  gates:
+    requireReadyzHttp200: true
+    maxErrorRateBps: 100       # 1.00% max 5xx error budget
+    maxP95LatencyMs: 350
+    minReadyPodRatio: 1.0
+  onFailure:
+    action: immediate_rollback
+    freezeFleetCohort: true
+    emitAuditEvent: cloud.canary.auto_rollback

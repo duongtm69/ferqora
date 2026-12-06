@@ -24,7 +24,11 @@ fn print_usage() {
            ferqora theme validate <path> [--json]\n\
            ferqora extension init <name> [--dir <path>] [--force] [--json]\n\
            ferqora extension validate <path> [--json]\n\
-           ferqora migrate-import --platform <shopify|magento2> --store-slug <slug> --input <csv_file> [--json]\n"
+           ferqora migrate-import --platform <shopify|magento2> --store-slug <slug> --input <csv_file> [--json]\n\
+           ferqora cloud cell-plan --slug <slug> [--region us-east|eu-central|ap-southeast] [--tier starter|growth|scale|enterprise] [--domain <fqdn>] [--json]\n\
+           ferqora cloud verify-pitr --slug <slug> --sha256 <hex> --rpo-min <n> --rto-min <n> [--json]\n\
+           ferqora cloud support-grant --slug <slug> --operator <email> --approval-ref <ref> --reason <text> --ttl-seconds <n> [--json]\n\
+           ferqora cloud exit-export --store-slug <slug> [--region us-east|eu-central|ap-southeast] [--json]\n"
     );
 }
 
@@ -149,6 +153,7 @@ async fn main() -> ExitCode {
         "theme" => run_theme_cmd(&args[1..], json_mode),
         "extension" => run_extension_cmd(&args[1..], json_mode),
         "migrate-import" => run_migrate_import_cmd(&args[1..], &vars, json_mode).await,
+        "cloud" => run_cloud_cmd(&args[1..], &vars, json_mode).await,
         other => {
             eprintln!("Unknown command: '{other}'");
             print_usage();
@@ -855,4 +860,329 @@ async fn run_migrate_import_cmd(
         );
     }
     Ok(rep.financial_parity_verified)
+}
+
+fn parse_cell_region(
+    raw: Option<&str>,
+) -> Result<ferqora_cloud_control_plane::CellRegion, DomainError> {
+    match raw
+        .unwrap_or("us-east")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "us-east" => Ok(ferqora_cloud_control_plane::CellRegion::UsEast),
+        "eu-central" => Ok(ferqora_cloud_control_plane::CellRegion::EuCentral),
+        "ap-southeast" => Ok(ferqora_cloud_control_plane::CellRegion::ApSoutheast),
+        other => Err(DomainError::Validation {
+            code: "INVALID_CELL_REGION",
+            message: format!("Unsupported --region '{other}'"),
+        }),
+    }
+}
+
+fn parse_cloud_tier(
+    raw: Option<&str>,
+) -> Result<ferqora_cloud_control_plane::CloudTier, DomainError> {
+    match raw.unwrap_or("growth").trim().to_ascii_lowercase().as_str() {
+        "starter" => Ok(ferqora_cloud_control_plane::CloudTier::Starter),
+        "growth" => Ok(ferqora_cloud_control_plane::CloudTier::Growth),
+        "scale" => Ok(ferqora_cloud_control_plane::CloudTier::Scale),
+        "enterprise" => Ok(ferqora_cloud_control_plane::CloudTier::Enterprise),
+        other => Err(DomainError::Validation {
+            code: "INVALID_CLOUD_TIER",
+            message: format!("Unsupported --tier '{other}'"),
+        }),
+    }
+}
+
+async fn run_cloud_cmd(
+    args: &[String],
+    vars: &std::collections::HashMap<String, String>,
+    json_mode: bool,
+) -> Result<bool, DomainError> {
+    let Some(sub) = args.first().map(String::as_str) else {
+        return Err(DomainError::Validation {
+            code: "MISSING_CLOUD_SUBCOMMAND",
+            message:
+                "Expected cloud subcommand: cell-plan | verify-pitr | support-grant | exit-export"
+                    .to_string(),
+        });
+    };
+    let rest = &args[1..];
+    match sub {
+        "cell-plan" => run_cloud_cell_plan(rest, json_mode),
+        "verify-pitr" => run_cloud_verify_pitr(rest, json_mode),
+        "support-grant" => run_cloud_support_grant(rest, json_mode),
+        "exit-export" => run_cloud_exit_export(rest, vars, json_mode).await,
+        other => Err(DomainError::Validation {
+            code: "UNKNOWN_CLOUD_SUBCOMMAND",
+            message: format!("Unknown cloud subcommand '{other}'"),
+        }),
+    }
+}
+
+fn run_cloud_cell_plan(rest: &[String], json_mode: bool) -> Result<bool, DomainError> {
+    let (mut slug, mut region, mut tier, mut domain) = (None, None, None, None);
+    let mut i = 0;
+    while i < rest.len() {
+        match rest[i].as_str() {
+            "--slug" => {
+                i += 1;
+                slug = rest.get(i).cloned();
+            }
+            "--region" => {
+                i += 1;
+                region = rest.get(i).cloned();
+            }
+            "--tier" => {
+                i += 1;
+                tier = rest.get(i).cloned();
+            }
+            "--domain" => {
+                i += 1;
+                domain = rest.get(i).cloned();
+            }
+            "--json" => {}
+            other => {
+                return Err(DomainError::Validation {
+                    code: "INVALID_CLI_FLAG",
+                    message: format!("Unknown flag '{other}' for cloud cell-plan"),
+                });
+            }
+        }
+        i += 1;
+    }
+    let spec = ferqora_cloud_control_plane::plan_tenant_cell(
+        &ferqora_cloud_control_plane::TenantCellPlanRequest {
+            tenant_slug: slug.ok_or(DomainError::Validation {
+                code: "MISSING_SLUG",
+                message: "--slug is required".to_string(),
+            })?,
+            region: parse_cell_region(region.as_deref())?,
+            tier: parse_cloud_tier(tier.as_deref())?,
+            custom_domain: domain,
+        },
+    )?;
+    if json_mode {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&spec).unwrap_or_default()
+        );
+    } else {
+        println!(
+            "Cell planned: id={}, db={}, kms={}, r2={}, control_plane_required_for_runtime={}",
+            spec.cell_id,
+            spec.database_name,
+            spec.kms_key_alias,
+            spec.r2_bucket_prefix,
+            spec.control_plane_required_for_runtime
+        );
+    }
+    Ok(true)
+}
+
+fn run_cloud_verify_pitr(rest: &[String], json_mode: bool) -> Result<bool, DomainError> {
+    let (mut slug, mut sha) = (None, None);
+    let (mut rpo_min, mut rto_min, mut worm) = (5_i64, 30_i64, true);
+    let mut i = 0;
+    while i < rest.len() {
+        match rest[i].as_str() {
+            "--slug" => {
+                i += 1;
+                slug = rest.get(i).cloned();
+            }
+            "--sha256" => {
+                i += 1;
+                sha = rest.get(i).cloned();
+            }
+            "--rpo-min" => {
+                i += 1;
+                rpo_min = rest.get(i).and_then(|v| v.parse().ok()).unwrap_or(-1);
+            }
+            "--rto-min" => {
+                i += 1;
+                rto_min = rest.get(i).and_then(|v| v.parse().ok()).unwrap_or(-1);
+            }
+            "--no-worm" => {
+                worm = false;
+            }
+            "--json" => {}
+            other => {
+                return Err(DomainError::Validation {
+                    code: "INVALID_CLI_FLAG",
+                    message: format!("Unknown flag '{other}' for cloud verify-pitr"),
+                });
+            }
+        }
+        i += 1;
+    }
+    let verdict = ferqora_cloud_control_plane::verify_pitr_backup_slo(
+        &ferqora_cloud_control_plane::PitrBackupVerificationRequest {
+            tenant_slug: slug.ok_or(DomainError::Validation {
+                code: "MISSING_SLUG",
+                message: "--slug is required".to_string(),
+            })?,
+            schema_version: "ferqora.backup.envelope.v2".to_string(),
+            envelope_sha256: sha.unwrap_or_default(),
+            rpo_lag_minutes: rpo_min,
+            restore_rto_minutes: rto_min,
+            worm_immutable_lock: worm,
+        },
+    )?;
+    if json_mode {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&verdict).unwrap_or_default()
+        );
+    } else {
+        println!(
+            "PITR SLO check: slug={}, passed={}, rpo={}m, rto={}m, reasons={:?}",
+            verdict.tenant_slug,
+            verdict.passed,
+            verdict.rpo_lag_minutes,
+            verdict.restore_rto_minutes,
+            verdict.failure_reasons
+        );
+    }
+    Ok(verdict.passed)
+}
+
+fn run_cloud_support_grant(rest: &[String], json_mode: bool) -> Result<bool, DomainError> {
+    let (mut slug, mut operator, mut approval_ref, mut reason) = (None, None, None, None);
+    let mut ttl_seconds = 3600_i64;
+    let mut i = 0;
+    while i < rest.len() {
+        match rest[i].as_str() {
+            "--slug" => {
+                i += 1;
+                slug = rest.get(i).cloned();
+            }
+            "--operator" => {
+                i += 1;
+                operator = rest.get(i).cloned();
+            }
+            "--approval-ref" => {
+                i += 1;
+                approval_ref = rest.get(i).cloned();
+            }
+            "--reason" => {
+                i += 1;
+                reason = rest.get(i).cloned();
+            }
+            "--ttl-seconds" => {
+                i += 1;
+                ttl_seconds = rest.get(i).and_then(|v| v.parse().ok()).unwrap_or(0);
+            }
+            "--json" => {}
+            other => {
+                return Err(DomainError::Validation {
+                    code: "INVALID_CLI_FLAG",
+                    message: format!("Unknown flag '{other}' for cloud support-grant"),
+                });
+            }
+        }
+        i += 1;
+    }
+    let grant = ferqora_cloud_control_plane::issue_time_bounded_support_grant(
+        &ferqora_cloud_control_plane::SupportGrantRequest {
+            tenant_slug: slug.ok_or(DomainError::Validation {
+                code: "MISSING_SLUG",
+                message: "--slug is required".to_string(),
+            })?,
+            operator_email: operator.unwrap_or_default(),
+            owner_approval_ref: approval_ref.unwrap_or_default(),
+            reason: reason.unwrap_or_default(),
+            ttl_seconds,
+        },
+        chrono::Utc::now(),
+    )?;
+    if json_mode {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&grant).unwrap_or_default()
+        );
+    } else {
+        println!(
+            "Support grant issued: id={}, slug={}, expires_at={}, digest={}",
+            grant.grant_id, grant.tenant_slug, grant.expires_at, grant.grant_digest_sha256
+        );
+    }
+    Ok(true)
+}
+
+async fn run_cloud_exit_export(
+    rest: &[String],
+    vars: &std::collections::HashMap<String, String>,
+    json_mode: bool,
+) -> Result<bool, DomainError> {
+    let (mut store_slug, mut region) = (None, None);
+    let mut i = 0;
+    while i < rest.len() {
+        match rest[i].as_str() {
+            "--store-slug" => {
+                i += 1;
+                store_slug = rest.get(i).cloned();
+            }
+            "--region" => {
+                i += 1;
+                region = rest.get(i).cloned();
+            }
+            "--json" => {}
+            other => {
+                return Err(DomainError::Validation {
+                    code: "INVALID_CLI_FLAG",
+                    message: format!("Unknown flag '{other}' for cloud exit-export"),
+                });
+            }
+        }
+        i += 1;
+    }
+    let slug = store_slug.ok_or(DomainError::Validation {
+        code: "MISSING_STORE_SLUG",
+        message: "--store-slug is required".to_string(),
+    })?;
+    let db_url = read_database_url(vars)?;
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(4)
+        .connect(&db_url)
+        .await
+        .map_err(|e| DomainError::Database(e.to_string()))?;
+    let store_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM stores WHERE slug = $1")
+        .bind(slug.trim())
+        .fetch_optional(&pool)
+        .await?
+        .ok_or_else(|| DomainError::NotFound {
+            code: "STORE_NOT_FOUND",
+            message: format!("Store '{slug}' not found"),
+        })?;
+    let cell = ferqora_cloud_control_plane::plan_tenant_cell(
+        &ferqora_cloud_control_plane::TenantCellPlanRequest {
+            tenant_slug: slug,
+            region: parse_cell_region(region.as_deref())?,
+            tier: ferqora_cloud_control_plane::CloudTier::Growth,
+            custom_domain: None,
+        },
+    )?;
+    let manifest = ferqora_cloud_control_plane::export_store_community_exit(
+        &pool,
+        ferqora_foundation::StoreId::from_uuid(store_id),
+        &cell,
+    )
+    .await?;
+    if json_mode {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&manifest).unwrap_or_default()
+        );
+    } else {
+        println!(
+            "Community exit export ready: format={}, schema=v{}, sha256={}, bytes={}",
+            manifest.format_version,
+            manifest.schema_version,
+            manifest.sql_dump_sha256,
+            manifest.sql_dump_bytes
+        );
+    }
+    Ok(true)
 }

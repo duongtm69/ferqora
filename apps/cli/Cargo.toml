@@ -16,6 +16,7 @@ workspace = true
 [dependencies]
 chrono.workspace = true
 ferqora-api = { path = "../api" }
+ferqora-cloud-control-plane.workspace = true
 ferqora-content.workspace = true
 ferqora-extension.workspace = true
 ferqora-foundation.workspace = true

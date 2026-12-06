@@ -438,11 +438,29 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "ferqora-api",
+ "ferqora-cloud-control-plane",
  "ferqora-content",
  "ferqora-extension",
  "ferqora-foundation",
  "ferqora-identity",
  "ferqora-migrator",
+ "ferqora-observability",
+ "ferqora-store",
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "ferqora-cloud-control-plane"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "ferqora-foundation",
  "ferqora-observability",
  "ferqora-store",
  "hex",
