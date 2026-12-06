@@ -173,7 +173,7 @@ async fn migration_v13_clean_install_rollback_and_v12_upgrade_preserve_zero_supp
         .unwrap();
     assert_eq!(
         applied,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
     );
     assert_eq!(
         MigrationRunner::current_version(&clean_pool).await.unwrap(),
@@ -208,11 +208,18 @@ async fn migration_v13_clean_install_rollback_and_v12_upgrade_preserve_zero_supp
     );
     assert_eq!(pending_cnt, 249);
 
-    // 2. Rollback 0019..0013 -> re-apply 0013..0019 deterministically
-    let down_0019 = include_str!(
-        "../../../db/migrations/0019_phase5_transactional_email_and_onboarding.down.sql"
-    );
-    sqlx::raw_sql(down_0019).execute(&clean_pool).await.unwrap();
+    // 2. Rollback 0023..0013 -> re-apply 0013..0023 deterministically
+    for down_sql in [
+        include_str!("../../../db/migrations/0023_wave2_analytics_and_extended_adapters.down.sql"),
+        include_str!("../../../db/migrations/0022_wave2_gift_cards_credit_bulk_jobs.down.sql"),
+        include_str!("../../../db/migrations/0021_wave2_inventory_routing.down.sql"),
+        include_str!("../../../db/migrations/0020_wave2_visual_theme_editor.down.sql"),
+        include_str!(
+            "../../../db/migrations/0019_phase5_transactional_email_and_onboarding.down.sql"
+        ),
+    ] {
+        sqlx::raw_sql(down_sql).execute(&clean_pool).await.unwrap();
+    }
     let down_0018 = include_str!(
         "../../../db/migrations/0018_phase5_global_readiness_evidence_ledger.down.sql"
     );
@@ -239,7 +246,7 @@ async fn migration_v13_clean_install_rollback_and_v12_upgrade_preserve_zero_supp
     let reapplied = MigrationRunner::run_pending_migrations(&clean_pool)
         .await
         .unwrap();
-    assert_eq!(reapplied, vec![13, 14, 15, 16, 17, 18, 19]);
+    assert_eq!(reapplied, vec![13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
     let (supported_after_reup,): (i64,) = sqlx::query_as(
         "SELECT COUNT(*) FROM platform_country_readiness WHERE readiness_state = 'supported'",
     )
@@ -310,7 +317,7 @@ async fn migration_v13_clean_install_rollback_and_v12_upgrade_preserve_zero_supp
     let upgraded = MigrationRunner::run_pending_migrations(&upg_pool)
         .await
         .unwrap();
-    assert_eq!(upgraded, vec![13, 14, 15, 16, 17, 18, 19]);
+    assert_eq!(upgraded, vec![13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
 
     let (rec_name, postal, cc): (String, Option<String>, String) = sqlx::query_as(
         "SELECT recipient_name, postal_code, trim(country_code) FROM customer_addresses WHERE store_id = $1 AND customer_id = $2",

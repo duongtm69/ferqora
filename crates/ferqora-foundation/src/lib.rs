@@ -1057,8 +1057,16 @@ pub const MIGRATION_0018_UP_SQL: &str =
     include_str!("../../../db/migrations/0018_phase5_global_readiness_evidence_ledger.up.sql");
 pub const MIGRATION_0019_UP_SQL: &str =
     include_str!("../../../db/migrations/0019_phase5_transactional_email_and_onboarding.up.sql");
+pub const MIGRATION_0020_UP_SQL: &str =
+    include_str!("../../../db/migrations/0020_wave2_visual_theme_editor.up.sql");
+pub const MIGRATION_0021_UP_SQL: &str =
+    include_str!("../../../db/migrations/0021_wave2_inventory_routing.up.sql");
+pub const MIGRATION_0022_UP_SQL: &str =
+    include_str!("../../../db/migrations/0022_wave2_gift_cards_credit_bulk_jobs.up.sql");
+pub const MIGRATION_0023_UP_SQL: &str =
+    include_str!("../../../db/migrations/0023_wave2_analytics_and_extended_adapters.up.sql");
 
-pub const LATEST_SCHEMA_VERSION: i64 = 19;
+pub const LATEST_SCHEMA_VERSION: i64 = 23;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppliedMigration {
@@ -1205,6 +1213,32 @@ impl MigrationRunner {
                 MIGRATION_0019_UP_SQL,
                 hex::encode(Sha256::digest(
                     b"0019_phase5_transactional_email_and_onboarding_v1",
+                )),
+            ),
+            (
+                20,
+                "0020_wave2_visual_theme_editor",
+                MIGRATION_0020_UP_SQL,
+                hex::encode(Sha256::digest(b"0020_wave2_visual_theme_editor_v1")),
+            ),
+            (
+                21,
+                "0021_wave2_inventory_routing",
+                MIGRATION_0021_UP_SQL,
+                hex::encode(Sha256::digest(b"0021_wave2_inventory_routing_v1")),
+            ),
+            (
+                22,
+                "0022_wave2_gift_cards_credit_bulk_jobs",
+                MIGRATION_0022_UP_SQL,
+                hex::encode(Sha256::digest(b"0022_wave2_gift_cards_credit_bulk_jobs_v1")),
+            ),
+            (
+                23,
+                "0023_wave2_analytics_and_extended_adapters",
+                MIGRATION_0023_UP_SQL,
+                hex::encode(Sha256::digest(
+                    b"0023_wave2_analytics_and_extended_adapters_v1",
                 )),
             ),
         ]

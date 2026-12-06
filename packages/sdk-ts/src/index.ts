@@ -1816,6 +1816,83 @@ export interface UpdateOnboardingStateRequest {
   readonly dismissed?: boolean | null;
 }
 
+export interface ThemePageLayoutView {
+  readonly id: string;
+  readonly store_id: string;
+  readonly page_key: string;
+  readonly draft_sections: readonly Record<string, unknown>[];
+  readonly published_sections?: readonly Record<string, unknown>[] | null;
+  readonly published_version: number;
+  readonly published_etag?: string | null;
+  readonly draft_updated_at?: string;
+  readonly published_at?: string | null;
+}
+
+export interface ThemeLayoutRevisionView {
+  readonly id: string;
+  readonly page_key: string;
+  readonly version: number;
+  readonly sections: readonly Record<string, unknown>[];
+  readonly etag: string;
+  readonly created_at: string;
+}
+
+export interface StorefrontPublishedLayoutView {
+  readonly page_key: string;
+  readonly version: number;
+  readonly etag: string;
+  readonly sections: readonly Record<string, unknown>[];
+}
+
+export type InventoryRoutingStrategy = 'fewest_splits' | 'nearest_region' | 'priority_order';
+
+export interface InventoryRoutingPolicyView {
+  readonly store_id: string;
+  readonly strategy: InventoryRoutingStrategy;
+  readonly allow_split_shipments: boolean;
+  readonly max_splits_per_order: number;
+  readonly prefer_single_location_when_possible: boolean;
+}
+
+export interface GiftCardView {
+  readonly id: string;
+  readonly last_four: string;
+  readonly currency: string;
+  readonly initial_amount_minor: number;
+  readonly balance_minor: number;
+  readonly status: string;
+  readonly plaintext_code_once?: string | null;
+}
+
+export interface GiftCardRedemptionResult {
+  readonly gift_card_id: string;
+  readonly transaction_id: string;
+  readonly redeemed_minor: number;
+  readonly remaining_balance_minor: number;
+  readonly replayed: boolean;
+}
+
+export interface BulkJobView {
+  readonly id: string;
+  readonly job_kind: string;
+  readonly status: string;
+  readonly total_rows: number;
+  readonly processed_rows: number;
+  readonly succeeded_rows: number;
+  readonly failed_rows: number;
+  readonly error_report: readonly Record<string, unknown>[];
+  readonly output_payload?: string | null;
+}
+
+export interface StoreAdapterConfigView {
+  readonly adapter_kind: string;
+  readonly enabled: boolean;
+  readonly endpoint_url?: string | null;
+  readonly public_identifier?: string | null;
+  readonly has_secret: boolean;
+  readonly secret_hint?: string | null;
+}
+
 export interface ThemeAsset {
   readonly asset_key: string;
   readonly url: string;
@@ -2508,6 +2585,138 @@ export class FerqoraClient {
     body: UpdateOnboardingStateRequest
   ): Promise<AdminOnboardingStatusView> {
     return this.request<AdminOnboardingStatusView>('PUT', '/admin/onboarding', { body });
+  }
+
+  public getStorefrontThemeLayout(pageKey: string): Promise<StorefrontPublishedLayoutView> {
+    return this.request<StorefrontPublishedLayoutView>(
+      'GET',
+      `/storefront/themes/layouts/${encodeURIComponent(pageKey)}`
+    );
+  }
+
+  public adminGetThemeLayout(pageKey: string): Promise<ThemePageLayoutView> {
+    return this.request<ThemePageLayoutView>(
+      'GET',
+      `/admin/themes/layouts/${encodeURIComponent(pageKey)}`
+    );
+  }
+
+  public adminSaveThemeLayoutDraft(
+    pageKey: string,
+    sections: readonly Record<string, unknown>[]
+  ): Promise<ThemePageLayoutView> {
+    return this.request<ThemePageLayoutView>(
+      'PUT',
+      `/admin/themes/layouts/${encodeURIComponent(pageKey)}`,
+      { body: { sections } }
+    );
+  }
+
+  public adminPublishThemeLayout(pageKey: string): Promise<ThemePageLayoutView> {
+    return this.request<ThemePageLayoutView>(
+      'POST',
+      `/admin/themes/layouts/${encodeURIComponent(pageKey)}/publish`
+    );
+  }
+
+  public adminRollbackThemeLayout(pageKey: string, version: number): Promise<ThemePageLayoutView> {
+    return this.request<ThemePageLayoutView>(
+      'POST',
+      `/admin/themes/layouts/${encodeURIComponent(pageKey)}/revisions/${version}/rollback`
+    );
+  }
+
+  public adminGetRoutingPolicy(): Promise<InventoryRoutingPolicyView> {
+    return this.request<InventoryRoutingPolicyView>('GET', '/admin/inventory/routing-policy');
+  }
+
+  public adminUpsertRoutingPolicy(body: {
+    readonly strategy: InventoryRoutingStrategy;
+    readonly allow_split_shipments: boolean;
+    readonly max_splits_per_order: number;
+    readonly prefer_single_location_when_possible: boolean;
+  }): Promise<InventoryRoutingPolicyView> {
+    return this.request<InventoryRoutingPolicyView>('PUT', '/admin/inventory/routing-policy', {
+      body,
+    });
+  }
+
+  public adminListGiftCards(): Promise<{ readonly items: readonly GiftCardView[] }> {
+    return this.request<{ readonly items: readonly GiftCardView[] }>('GET', '/admin/gift-cards');
+  }
+
+  public adminIssueGiftCard(body: {
+    readonly code?: string;
+    readonly initial_amount_minor: number;
+    readonly currency: string;
+    readonly customer_id?: string;
+  }): Promise<GiftCardView> {
+    return this.request<GiftCardView>('POST', '/admin/gift-cards', { body });
+  }
+
+  public adminRedeemGiftCard(
+    giftCardId: string,
+    body: { readonly amount_minor: number; readonly idempotency_key: string }
+  ): Promise<GiftCardRedemptionResult> {
+    return this.request<GiftCardRedemptionResult>(
+      'POST',
+      `/admin/gift-cards/${encodeURIComponent(giftCardId)}/redeem`,
+      { body }
+    );
+  }
+
+  public adminListBulkJobs(): Promise<{ readonly items: readonly BulkJobView[] }> {
+    return this.request<{ readonly items: readonly BulkJobView[] }>('GET', '/admin/bulk-jobs');
+  }
+
+  public adminCreateBulkJob(body: {
+    readonly job_kind: 'catalog_import' | 'inventory_import' | 'customer_import' | 'catalog_export';
+    readonly format?: 'csv' | 'json';
+    readonly input_payload?: string;
+  }): Promise<BulkJobView> {
+    return this.request<BulkJobView>('POST', '/admin/bulk-jobs', { body });
+  }
+
+  public adminRefreshAnalytics(): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('POST', '/admin/analytics/refresh');
+  }
+
+  public adminGetCohortAnalytics(): Promise<{ readonly items: readonly Record<string, unknown>[] }> {
+    return this.request<{ readonly items: readonly Record<string, unknown>[] }>(
+      'GET',
+      '/admin/analytics/cohorts'
+    );
+  }
+
+  public adminGetFunnelAnalytics(): Promise<{ readonly items: readonly Record<string, unknown>[] }> {
+    return this.request<{ readonly items: readonly Record<string, unknown>[] }>(
+      'GET',
+      '/admin/analytics/funnel'
+    );
+  }
+
+  public adminGetAdapterConfig(adapterKind: string): Promise<StoreAdapterConfigView> {
+    return this.request<StoreAdapterConfigView>(
+      'GET',
+      `/admin/adapters/${encodeURIComponent(adapterKind)}`
+    );
+  }
+
+  public adminUpsertAdapterConfig(
+    stepUpVerified: string,
+    adapterKind: string,
+    body: {
+      readonly enabled: boolean;
+      readonly endpoint_url?: string | null;
+      readonly public_identifier?: string | null;
+      readonly secret?: string | null;
+    }
+  ): Promise<StoreAdapterConfigView> {
+    return this.request<StoreAdapterConfigView>(
+      'PUT',
+      `/admin/adapters/${encodeURIComponent(adapterKind)}`,
+      { body, stepUpVerified }
+    );
   }
 
   public adminCaptureStripePayment(

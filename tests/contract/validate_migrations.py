@@ -329,6 +329,19 @@ def main():
             f"Migration 0019 missing required schema element: {required_token}"
         )
 
+    # 2j. Verify Wave 2 migrations 0020..0023
+    wave2_checks = {
+        20: ("theme_page_layouts", "theme_layout_revisions", "published_etag"),
+        21: ("inventory_routing_policies", "order_fulfillment_splits"),
+        22: ("gift_cards", "gift_card_transactions", "customer_store_credit_ledgers", "bulk_import_export_jobs", "forbid_wave2_ledger_mutation"),
+        23: ("analytics_daily_store_metrics", "analytics_cohort_retention", "analytics_checkout_funnel", "store_adapter_configs", "secret_ciphertext"),
+    }
+    for ver, tokens in wave2_checks.items():
+        if latest_ver >= ver:
+            mig_sql = up_versions[ver].read_text(encoding="utf-8")
+            for tok in (*tokens, "ferqora_runtime_role", "INSERT INTO schema_version"):
+                assert tok in mig_sql, f"Migration {ver:04d} missing required schema element: {tok}"
+
     # 3. Verify CI workflow matches latest schema version and executes all required E2E suites
     ci_raw = CI_YML.read_text(encoding="utf-8")
     ci_data = yaml.safe_load(ci_raw)

@@ -236,7 +236,7 @@ def main() -> int:
             "FERQORA_BOOTSTRAP_ADMIN_PASSWORD": ADMIN_PASS,
         }
         mig_out = json.loads(run_cmd([str(ferqora_bin), "migrate", "--json"], env=env).stdout)
-        assert mig_out["current_schema_version"] == 19, f"Expected v19, got {mig_out}"
+        assert mig_out["current_schema_version"] == 23, f"Expected v23, got {mig_out}"
         counts_before = governance_counts(db_name)
         assert counts_before == "0,16,16,0", f"Unexpected baseline ledger counts: {counts_before}"
         ok("E2E-12G04-01", f"Schema v1..v18 migrated in {db_name} with baseline counts {counts_before}")

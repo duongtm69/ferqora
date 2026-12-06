@@ -87,6 +87,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { label: 'Fulfillment', path: '/fulfillment', icon: <Truck size={17} aria-hidden="true" />, permission: ['orders.read', 'fulfillments.write'] },
       { label: 'Returns', path: '/returns', icon: <RotateCcw size={17} aria-hidden="true" />, permission: ['orders.read', 'returns.write'] },
+      { label: 'Community v1.1', path: '/operations/v1-1', icon: <Truck size={17} aria-hidden="true" />, permission: 'store.read' },
     ],
   },
   {

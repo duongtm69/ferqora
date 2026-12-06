@@ -204,7 +204,7 @@ def main() -> int:
             "FERQORA_BOOTSTRAP_ADMIN_PASSWORD": ADMIN_PASS,
         }
         mig_out = json.loads(run_cmd([str(ferqora_bin), "migrate", "--json"], env=env).stdout)
-        assert mig_out["current_schema_version"] == 19, f"Expected v19, got {mig_out}"
+        assert mig_out["current_schema_version"] == 23, f"Expected v23, got {mig_out}"
 
         # Assert 0 active FX providers, 0 seeded FX rates, 0 active payment providers, 0 supported countries
         inv_sql = (

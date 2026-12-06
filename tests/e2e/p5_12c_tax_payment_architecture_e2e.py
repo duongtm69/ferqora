@@ -211,7 +211,7 @@ def main() -> int:
         }
 
         mig_out = json.loads(run_cmd([str(cli_bin), "migrate", "--json"], env=env).stdout)
-        assert mig_out["current_schema_version"] == 19
+        assert mig_out["current_schema_version"] == 23
         counts = psql(
             "SELECT (SELECT count(*) FROM platform_country_readiness WHERE readiness_state = 'supported'), "
             "(SELECT count(*) FROM tax_jurisdiction_configs WHERE status = 'active'), "

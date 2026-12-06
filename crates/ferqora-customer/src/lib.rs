@@ -6,6 +6,9 @@
 //! - Allowed internal crate dependencies: `L0`, `ferqora-store`, `ferqora-identity`
 
 pub mod privacy_governance;
+pub mod store_credit;
+
+pub use store_credit::*;
 
 pub use privacy_governance::{
     normalize_and_hash_email, CreateDsarRequestInput, CreateDsarRequestResult,

@@ -41,7 +41,11 @@ use tokio::{
 use url::{Host, Url};
 use uuid::Uuid;
 
+pub mod adapters;
+pub mod bulk_jobs;
 pub mod email;
+pub use adapters::*;
+pub use bulk_jobs::*;
 pub use email::*;
 
 type HmacSha256 = Hmac<Sha256>;

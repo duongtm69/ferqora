@@ -12,9 +12,9 @@ use std::{collections::HashMap, fmt, sync::Arc, time::Duration};
 
 use ferqora_extension::{
     EmailDeliveryEngine, EmailDispatchMetrics, OutboxEventRecord, OutboxFailureDisposition,
-    PgEmailNotificationRepository, PgOutboxRepository, PgWebhookDeliveryRepository,
-    PinnedHttp1Transport, ProductionEmailTransportRouter, SystemDnsResolver, WebhookDeliveryEngine,
-    WebhookDispatchMetrics, WebhookRetryPolicy,
+    PgBulkJobRepository, PgEmailNotificationRepository, PgOutboxRepository,
+    PgWebhookDeliveryRepository, PinnedHttp1Transport, ProductionEmailTransportRouter,
+    SystemDnsResolver, WebhookDeliveryEngine, WebhookDispatchMetrics, WebhookRetryPolicy,
 };
 use ferqora_foundation::{DbPoolConfig, DomainError, RequestId};
 use ferqora_inventory::PgInventoryRepository;
@@ -241,6 +241,7 @@ pub struct WorkerTickMetrics {
     pub expired_reservations_released: usize,
     pub expired_privacy_exports_purged: usize,
     pub privacy_jobs_processed: usize,
+    pub bulk_jobs_processed: usize,
     pub tombstone_suppressed_events: usize,
     pub webhook_deliveries_enqueued: usize,
     pub webhook_dispatch: WebhookDispatchMetrics,
@@ -491,6 +492,8 @@ impl WorkerEngine {
         .await?
         .rows_affected();
         metrics.privacy_jobs_processed = usize::try_from(privacy_jobs).unwrap_or(0);
+        metrics.bulk_jobs_processed =
+            PgBulkJobRepository::process_pending_bulk_jobs_batch(&self.pool, 4).await?;
 
         Ok(metrics)
     }

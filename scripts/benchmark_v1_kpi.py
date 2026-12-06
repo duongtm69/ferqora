@@ -200,7 +200,7 @@ def main():
         )
 
         mig = json.loads(subprocess.check_output([str(cli_bin), "migrate", "--json"], env=env, text=True))
-        assert mig["current_schema_version"] == 19, f"Expected schema v19, got {mig}"
+        assert mig["current_schema_version"] == 23, f"Expected schema v23, got {mig}"
 
         boot = json.loads(
             subprocess.check_output(
@@ -532,7 +532,7 @@ def main():
 
         report = {
             "profile": args.profile,
-            "schema_version": 19,
+            "schema_version": 23,
             "storefront_read_requests": len(read_samples),
             "storefront_read_p50_ms": read_p50,
             "storefront_read_p95_ms": read_p95,
