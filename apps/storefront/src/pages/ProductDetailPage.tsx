@@ -11,7 +11,12 @@ import { EmptyState, ErrorState } from '../components/States';
 import { formatStorefrontError } from '../lib/sdk';
 import { formatMoney } from '../lib/money';
 import { htmlToPlainParagraphs, safeImageUrl } from '../lib/safeText';
-import { applySeoMetadata, buildProductJsonLd } from '../lib/seo';
+import {
+  applySeoMetadata,
+  buildBreadcrumbJsonLd,
+  buildJsonLdGraph,
+  buildProductJsonLd,
+} from '../lib/seo';
 
 export default function ProductDetailPage(): React.JSX.Element {
   const { handle } = useParams<{ handle: string }>();
@@ -72,6 +77,7 @@ export default function ProductDetailPage(): React.JSX.Element {
   useEffect(() => {
     if (!product) return;
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const canonicalPath = `/products/${encodeURIComponent(product.handle)}`;
     applySeoMetadata({
       title: `${product.seo_title || product.title} — ${theme.brandName}`,
       description:
@@ -79,15 +85,25 @@ export default function ProductDetailPage(): React.JSX.Element {
         product.subtitle ||
         htmlToPlainParagraphs(product.description_html)[0] ||
         product.title,
-      canonicalPath: `/products/${encodeURIComponent(product.handle)}`,
+      canonicalPath,
       ogType: 'product',
       ogImage: safeGallery[0]?.safeUrl ?? null,
-      jsonLd: buildProductJsonLd(product, theme.brandName, origin, locale),
+      jsonLd: buildJsonLdGraph([
+        buildProductJsonLd(product, theme.brandName, origin, locale),
+        buildBreadcrumbJsonLd(
+          [
+            { name: t('nav.home'), path: '/' },
+            { name: t('nav.products'), path: '/products' },
+            { name: product.title, path: canonicalPath },
+          ],
+          origin
+        ),
+      ]),
       locale,
       defaultLocale,
       enabledLocales,
     });
-  }, [defaultLocale, enabledLocales, locale, product, safeGallery, theme.brandName]);
+  }, [defaultLocale, enabledLocales, locale, product, safeGallery, t, theme.brandName]);
 
   if (loading) {
     return (

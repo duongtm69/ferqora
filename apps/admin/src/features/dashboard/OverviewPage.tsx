@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
-import type { AdminAnalyticsOverviewResponse } from '@ferqora/sdk';
+import type { AdminAnalyticsOverviewResponse, AdminOnboardingStatusView } from '@ferqora/sdk';
 import { useAuth } from '../auth/AuthContext';
 import { extractApiError, type FormattedApiError } from '../../lib/sdk';
 import { formatDateTime, formatMoney } from '../../lib/money';
@@ -23,6 +23,7 @@ export const OverviewPage: React.FC = () => {
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [data, setData] = useState<AdminAnalyticsOverviewResponse | null>(null);
+  const [onboarding, setOnboarding] = useState<AdminOnboardingStatusView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<FormattedApiError | null>(null);
 
@@ -46,6 +47,24 @@ export const OverviewPage: React.FC = () => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (typeof (client as { adminGetOnboardingStatus?: unknown }).adminGetOnboardingStatus !== 'function') {
+      return;
+    }
+    let cancelled = false;
+    void client
+      .adminGetOnboardingStatus()
+      .then((res) => {
+        if (!cancelled) setOnboarding(res);
+      })
+      .catch(() => {
+        // Non-blocking setup banner
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
 
   const currency = data?.currency ?? user?.store_currency ?? 'USD';
   const maxDailyRev = Math.max(1, ...(data?.daily_series.map((p) => p.gross_revenue_minor) ?? [1]));
@@ -127,6 +146,22 @@ export const OverviewPage: React.FC = () => {
       )}
 
       <ErrorBanner error={error} onRetry={() => void load()} />
+
+      {onboarding && !onboarding.is_complete && !onboarding.dismissed_at && (
+        <section className="banner banner-info row-between" data-testid="overview-onboarding-banner">
+          <div>
+            <strong>
+              Store Launch Checklist: {onboarding.completed_steps}/{onboarding.total_steps} steps complete ({onboarding.percent_complete}%)
+            </strong>
+            <div style={{ fontSize: '0.84rem', marginTop: 2 }}>
+              Finish configuring your catalog, inventory, payments, and transactional email to go live.
+            </div>
+          </div>
+          <Link to="/onboarding" className="btn btn-primary btn-sm">
+            Continue Setup
+          </Link>
+        </section>
+      )}
 
       {loading && !data ? (
         <LoadingSkeleton rows={6} />

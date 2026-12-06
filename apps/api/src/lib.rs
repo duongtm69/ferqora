@@ -120,6 +120,9 @@ use notification_handlers::{
     handle_admin_send_test_email, handle_admin_upsert_email_config,
 };
 
+mod onboarding_handlers;
+use onboarding_handlers::{handle_admin_get_onboarding, handle_admin_update_onboarding};
+
 mod market_access_handlers;
 mod readiness_handlers;
 pub mod readiness_service;
@@ -1530,6 +1533,10 @@ pub fn build_api_router(state: ApiAppState) -> Router {
             get(handle_admin_list_email_deliveries),
         )
         .route(
+            "/api/v1/admin/onboarding",
+            get(handle_admin_get_onboarding).put(handle_admin_update_onboarding),
+        )
+        .route(
             "/api/v1/admin/customers/{customer_id}/anonymize",
             post(handle_admin_anonymize_customer),
         )
@@ -1923,22 +1930,28 @@ async fn overlay_authoritative_storefront_prices(
         return Ok(());
     }
     let store_uuid = store_id.as_uuid();
-    let default_curr_row: Option<(String,)> =
-        sqlx::query_as("SELECT trim(default_currency) FROM stores WHERE id = $1")
-            .bind(store_uuid)
-            .fetch_optional(pool)
-            .await?;
-    let currency = default_curr_row
-        .and_then(|(c,)| CurrencyCode::from_str(&c).ok())
-        .unwrap_or(CurrencyCode::USD);
-
-    let channel_row: Option<(Uuid,)> = sqlx::query_as(
-        "SELECT id FROM sales_channels WHERE store_id = $1 AND active = true ORDER BY created_at ASC LIMIT 1",
+    let ctx_row: Option<(String, Option<Uuid>)> = sqlx::query_as(
+        r#"
+        SELECT trim(s.default_currency),
+               (
+                   SELECT sc.id
+                     FROM sales_channels sc
+                    WHERE sc.store_id = s.id AND sc.active = true
+                    ORDER BY sc.created_at ASC
+                    LIMIT 1
+               )
+          FROM stores s
+         WHERE s.id = $1
+        "#,
     )
     .bind(store_uuid)
     .fetch_optional(pool)
     .await?;
-    let channel_id = channel_row.map(|r| r.0);
+    let currency = ctx_row
+        .as_ref()
+        .and_then(|(c, _)| CurrencyCode::from_str(c).ok())
+        .unwrap_or(CurrencyCode::USD);
+    let channel_id = ctx_row.and_then(|(_, cid)| cid);
 
     let resolved = PgPricingRepository::resolve_display_prices(
         pool,

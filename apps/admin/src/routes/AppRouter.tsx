@@ -100,6 +100,11 @@ const NotificationsPage = lazy(() =>
     default: m.NotificationsPage,
   }))
 );
+const OnboardingWizardPage = lazy(() =>
+  import('../features/onboarding/OnboardingWizardPage').then((m) => ({
+    default: m.OnboardingWizardPage,
+  }))
+);
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -206,6 +211,16 @@ export const AppRouter: React.FC = () => (
           <Suspense fallback={<LoadingSkeleton rows={6} />}>
             <RequirePermission permission="store.read">
               <OverviewPage />
+            </RequirePermission>
+          </Suspense>
+        }
+      />
+      <Route
+        path="onboarding"
+        element={
+          <Suspense fallback={<LoadingSkeleton rows={5} />}>
+            <RequirePermission permission="store.read">
+              <OnboardingWizardPage />
             </RequirePermission>
           </Suspense>
         }

@@ -13,7 +13,14 @@ import {
   useI18n,
 } from '../features/i18n/I18nContext';
 import { StorefrontRoutes } from '../App';
-import { applySeoMetadata, buildProductJsonLd } from '../lib/seo';
+import {
+  applySeoMetadata,
+  buildBreadcrumbJsonLd,
+  buildCollectionPageJsonLd,
+  buildJsonLdGraph,
+  buildProductJsonLd,
+  buildWebSiteJsonLd,
+} from '../lib/seo';
 import { CartProvider } from '../features/cart/CartContext';
 
 const mockGetLocalization = vi.fn();
@@ -211,6 +218,46 @@ describe('P5-12E Storefront Localization, RTL, Currency Independence & Internati
     expect(parsed['@type']).toBe('Product');
     expect(parsed.inLanguage).toBe('vi-VN');
     expect(parsed.offers.priceCurrency).toBe('USD');
+  });
+
+  it('emits Twitter card meta tags, WebSite SearchAction, CollectionPage + BreadcrumbList JSON-LD @graph, and escapes script injection', () => {
+    const graph = buildJsonLdGraph([
+      buildWebSiteJsonLd('Ferqora </script><script>evil()', 'https://shop.ferqora.test', 'en-US'),
+      buildCollectionPageJsonLd('All Products', 'Catalog items', [SAMPLE_PRODUCT], 'https://shop.ferqora.test', 'en-US'),
+      buildBreadcrumbJsonLd(
+        [
+          { name: 'Home', path: '/' },
+          { name: 'Products', path: '/products' },
+        ],
+        'https://shop.ferqora.test'
+      ),
+    ]);
+
+    applySeoMetadata({
+      title: 'All Products — Ferqora Global',
+      description: 'Browse catalog',
+      canonicalPath: '/products',
+      ogImage: 'https://cdn.ferqora.test/hero.png',
+      jsonLd: graph,
+    });
+
+    expect(document.head.querySelector('meta[name="twitter:card"]')?.getAttribute('content')).toBe(
+      'summary_large_image'
+    );
+    expect(document.head.querySelector('meta[name="twitter:image"]')?.getAttribute('content')).toBe(
+      'https://cdn.ferqora.test/hero.png'
+    );
+
+    const script = document.head.querySelector<HTMLScriptElement>('script[data-ferqora-jsonld="true"]');
+    expect(script?.textContent).not.toContain('</script>');
+    const parsed = JSON.parse(script?.textContent ?? '{}');
+    expect(Array.isArray(parsed['@graph'])).toBe(true);
+    expect(parsed['@graph'].map((n: Record<string, unknown>) => n['@type'])).toEqual([
+      'WebSite',
+      'CollectionPage',
+      'BreadcrumbList',
+    ]);
+    expect(parsed['@graph'][0].potentialAction['@type']).toBe('SearchAction');
   });
 
   it('handles DST-aware timezone formatting cleanly for winter vs summer UTC instants', () => {

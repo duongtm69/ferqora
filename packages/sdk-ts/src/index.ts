@@ -1789,6 +1789,33 @@ export interface AdminEmailDeliveryView {
   readonly created_at: string;
 }
 
+export interface OnboardingStepView {
+  readonly key: string;
+  readonly title: string;
+  readonly description: string;
+  readonly completed: boolean;
+  readonly auto_detected: boolean;
+  readonly acknowledged: boolean;
+  readonly action_path: string;
+}
+
+export interface AdminOnboardingStatusView {
+  readonly store_id: string;
+  readonly completed_steps: number;
+  readonly total_steps: number;
+  readonly percent_complete: number;
+  readonly is_complete: boolean;
+  readonly dismissed_at?: string | null;
+  readonly completed_at?: string | null;
+  readonly steps: readonly OnboardingStepView[];
+}
+
+export interface UpdateOnboardingStateRequest {
+  readonly acknowledge_step?: string | null;
+  readonly unacknowledge_step?: string | null;
+  readonly dismissed?: boolean | null;
+}
+
 export interface ThemeAsset {
   readonly asset_key: string;
   readonly url: string;
@@ -2093,6 +2120,33 @@ export interface WebhookDeliverySummary {
   readonly delivered_at?: string | null;
   readonly dead_lettered_at?: string | null;
   readonly created_at: string;
+}
+
+export interface OnboardingStepView {
+  readonly key: string;
+  readonly title: string;
+  readonly description: string;
+  readonly completed: boolean;
+  readonly auto_detected: boolean;
+  readonly acknowledged: boolean;
+  readonly action_path: string;
+}
+
+export interface AdminOnboardingStatusView {
+  readonly store_id: string;
+  readonly completed_steps: number;
+  readonly total_steps: number;
+  readonly percent_complete: number;
+  readonly is_complete: boolean;
+  readonly dismissed_at?: string | null;
+  readonly completed_at?: string | null;
+  readonly steps: readonly OnboardingStepView[];
+}
+
+export interface UpdateOnboardingStateRequest {
+  readonly acknowledge_step?: string | null;
+  readonly unacknowledge_step?: string | null;
+  readonly dismissed?: boolean | null;
 }
 
 export interface FerqoraClientConfig {
@@ -2444,6 +2498,16 @@ export class FerqoraClient {
       'GET',
       `/admin/notifications/email/deliveries${qs}`
     );
+  }
+
+  public adminGetOnboardingStatus(): Promise<AdminOnboardingStatusView> {
+    return this.request<AdminOnboardingStatusView>('GET', '/admin/onboarding');
+  }
+
+  public adminUpdateOnboardingState(
+    body: UpdateOnboardingStateRequest
+  ): Promise<AdminOnboardingStatusView> {
+    return this.request<AdminOnboardingStatusView>('PUT', '/admin/onboarding', { body });
   }
 
   public adminCaptureStripePayment(

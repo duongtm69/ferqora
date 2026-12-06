@@ -1464,10 +1464,10 @@ impl PgCatalogRepository {
         };
 
         let product_uuids: Vec<Uuid> = rows.iter().map(|r| r.0).collect();
-        let mut variants_by_product =
-            Self::load_variants_for_products(pool, store_uuid, &product_uuids).await?;
-        let mut merch_by_product =
-            Self::load_merchandising(pool, store_uuid, &product_uuids, false).await?;
+        let (mut variants_by_product, mut merch_by_product) = tokio::try_join!(
+            Self::load_variants_for_products(pool, store_uuid, &product_uuids),
+            Self::load_merchandising(pool, store_uuid, &product_uuids, false),
+        )?;
 
         let items = rows
             .into_iter()
@@ -1558,11 +1558,12 @@ impl PgCatalogRepository {
             message: format!("Published product '{handle}' not found"),
         })?;
 
-        let variants = Self::load_variants_for_product(pool, store_uuid, prod_id).await?;
-        let mut merchandising = Self::load_merchandising(pool, store_uuid, &[prod_id], true)
-            .await?
-            .remove(&prod_id)
-            .unwrap_or_default();
+        let prod_ids = [prod_id];
+        let (variants, mut merch_map) = tokio::try_join!(
+            Self::load_variants_for_product(pool, store_uuid, prod_id),
+            Self::load_merchandising(pool, store_uuid, &prod_ids, true),
+        )?;
+        let mut merchandising = merch_map.remove(&prod_id).unwrap_or_default();
         merchandising.seo_title = seo_title;
         merchandising.seo_description = seo_description;
 
@@ -1632,18 +1633,99 @@ impl PgCatalogRepository {
             i32,
             Option<Uuid>,
         );
-        let media: Vec<MediaRow> = sqlx::query_as(
-            r#"
-            SELECT product_id, id, public_url, alt_text, width_px, height_px, position, variant_id
-              FROM product_media
-             WHERE store_id = $1 AND product_id = ANY($2)
-             ORDER BY product_id ASC, position ASC, created_at ASC, id ASC
-            "#,
-        )
-        .bind(store_uuid)
-        .bind(product_uuids)
-        .fetch_all(pool)
-        .await?;
+        type OptionRow = (Uuid, String, i16, Option<Vec<String>>);
+        type CatRow = (Uuid, Uuid, String, String);
+        type AttrRow = (
+            Uuid,
+            String,
+            String,
+            String,
+            Option<String>,
+            Option<i64>,
+            Option<bool>,
+            Option<serde_json::Value>,
+        );
+
+        let media_fut = async {
+            sqlx::query_as::<_, MediaRow>(
+                r#"
+                SELECT product_id, id, public_url, alt_text, width_px, height_px, position, variant_id
+                  FROM product_media
+                 WHERE store_id = $1 AND product_id = ANY($2)
+                 ORDER BY product_id ASC, position ASC, created_at ASC, id ASC
+                "#,
+            )
+            .bind(store_uuid)
+            .bind(product_uuids)
+            .fetch_all(pool)
+            .await
+            .map_err(DomainError::from)
+        };
+        let options_fut = async {
+            sqlx::query_as::<_, OptionRow>(
+                r#"
+                SELECT po.product_id, po.name, po.position,
+                       ARRAY(
+                           SELECT DISTINCT vov.value
+                             FROM variant_option_values vov
+                             JOIN product_variants v ON v.store_id = vov.store_id AND v.id = vov.variant_id
+                            WHERE vov.store_id = po.store_id AND vov.option_id = po.id AND v.active = true
+                            ORDER BY vov.value
+                       ) AS option_values
+                  FROM product_options po
+                 WHERE po.store_id = $1 AND po.product_id = ANY($2)
+                 ORDER BY po.product_id ASC, po.position ASC
+                "#,
+            )
+            .bind(store_uuid)
+            .bind(product_uuids)
+            .fetch_all(pool)
+            .await
+            .map_err(DomainError::from)
+        };
+        let cats_fut = async {
+            if !include_detail {
+                return Ok::<Vec<CatRow>, DomainError>(Vec::new());
+            }
+            sqlx::query_as::<_, CatRow>(
+                r#"
+                SELECT pc.product_id, c.id, c.handle, c.name
+                  FROM product_categories pc
+                  JOIN categories c ON c.store_id = pc.store_id AND c.id = pc.category_id
+                 WHERE pc.store_id = $1 AND pc.product_id = ANY($2) AND c.active = true
+                 ORDER BY pc.product_id ASC, pc.position ASC, c.position ASC, c.id ASC
+                "#,
+            )
+            .bind(store_uuid)
+            .bind(product_uuids)
+            .fetch_all(pool)
+            .await
+            .map_err(DomainError::from)
+        };
+        let attrs_fut = async {
+            if !include_detail {
+                return Ok::<Vec<AttrRow>, DomainError>(Vec::new());
+            }
+            sqlx::query_as::<_, AttrRow>(
+                r#"
+                SELECT av.product_id, ad.code, ad.name, ad.value_type,
+                       av.value_text, av.value_int, av.value_bool, av.value_json
+                  FROM attribute_values av
+                  JOIN attribute_definitions ad ON ad.store_id = av.store_id AND ad.id = av.attribute_id
+                 WHERE av.store_id = $1 AND av.product_id = ANY($2)
+                 ORDER BY av.product_id ASC, ad.name ASC, ad.code ASC
+                "#,
+            )
+            .bind(store_uuid)
+            .bind(product_uuids)
+            .fetch_all(pool)
+            .await
+            .map_err(DomainError::from)
+        };
+
+        let (media, options, cats, attrs) =
+            tokio::try_join!(media_fut, options_fut, cats_fut, attrs_fut)?;
+
         for (product_id, id, url, alt, w, h, position, variant_id) in media {
             out.entry(product_id)
                 .or_default()
@@ -1658,27 +1740,6 @@ impl PgCatalogRepository {
                     variant_id: variant_id.map(VariantId::from_uuid),
                 });
         }
-
-        type OptionRow = (Uuid, String, i16, Option<Vec<String>>);
-        let options: Vec<OptionRow> = sqlx::query_as(
-            r#"
-            SELECT po.product_id, po.name, po.position,
-                   ARRAY(
-                       SELECT DISTINCT vov.value
-                         FROM variant_option_values vov
-                         JOIN product_variants v ON v.store_id = vov.store_id AND v.id = vov.variant_id
-                        WHERE vov.store_id = po.store_id AND vov.option_id = po.id AND v.active = true
-                        ORDER BY vov.value
-                   ) AS option_values
-              FROM product_options po
-             WHERE po.store_id = $1 AND po.product_id = ANY($2)
-             ORDER BY po.product_id ASC, po.position ASC
-            "#,
-        )
-        .bind(store_uuid)
-        .bind(product_uuids)
-        .fetch_all(pool)
-        .await?;
         for (product_id, name, position, values) in options {
             out.entry(product_id)
                 .or_default()
@@ -1689,64 +1750,23 @@ impl PgCatalogRepository {
                     values: values.unwrap_or_default(),
                 });
         }
-
-        if include_detail {
-            let cats: Vec<(Uuid, Uuid, String, String)> = sqlx::query_as(
-                r#"
-                SELECT pc.product_id, c.id, c.handle, c.name
-                  FROM product_categories pc
-                  JOIN categories c ON c.store_id = pc.store_id AND c.id = pc.category_id
-                 WHERE pc.store_id = $1 AND pc.product_id = ANY($2) AND c.active = true
-                 ORDER BY pc.product_id ASC, pc.position ASC, c.position ASC, c.id ASC
-                "#,
-            )
-            .bind(store_uuid)
-            .bind(product_uuids)
-            .fetch_all(pool)
-            .await?;
-            for (product_id, id, handle, name) in cats {
+        for (product_id, id, handle, name) in cats {
+            out.entry(product_id)
+                .or_default()
+                .categories
+                .push(ProductCategoryRef { id, handle, name });
+        }
+        for (product_id, code, name, value_type, vt, vi, vb, vj) in attrs {
+            if let Some(value) = render_attribute_value(vt, vi, vb, vj) {
                 out.entry(product_id)
                     .or_default()
-                    .categories
-                    .push(ProductCategoryRef { id, handle, name });
-            }
-
-            type AttrRow = (
-                Uuid,
-                String,
-                String,
-                String,
-                Option<String>,
-                Option<i64>,
-                Option<bool>,
-                Option<serde_json::Value>,
-            );
-            let attrs: Vec<AttrRow> = sqlx::query_as(
-                r#"
-                SELECT av.product_id, ad.code, ad.name, ad.value_type,
-                       av.value_text, av.value_int, av.value_bool, av.value_json
-                  FROM attribute_values av
-                  JOIN attribute_definitions ad ON ad.store_id = av.store_id AND ad.id = av.attribute_id
-                 WHERE av.store_id = $1 AND av.product_id = ANY($2)
-                 ORDER BY av.product_id ASC, ad.name ASC, ad.code ASC
-                "#,
-            )
-            .bind(store_uuid)
-            .bind(product_uuids)
-            .fetch_all(pool)
-            .await?;
-            for (product_id, code, name, value_type, vt, vi, vb, vj) in attrs {
-                if let Some(value) = render_attribute_value(vt, vi, vb, vj) {
-                    out.entry(product_id)
-                        .or_default()
-                        .attributes
-                        .push(ProductAttributeView {
-                            code,
-                            name,
-                            value_type,
-                            value,
-                        });
-                }
+                    .attributes
+                    .push(ProductAttributeView {
+                        code,
+                        name,
+                        value_type,
+                        value,
+                    });
             }
         }
 
