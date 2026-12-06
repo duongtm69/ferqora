@@ -96,6 +96,14 @@ export function applySeoMetadata(meta: SeoMetadata): void {
   upsertMeta('meta[property="og:title"]', 'property', 'og:title', meta.title);
   upsertMeta('meta[property="og:description"]', 'property', 'og:description', meta.description);
   upsertMeta('meta[property="og:type"]', 'property', 'og:type', meta.ogType ?? 'website');
+  upsertMeta(
+    'meta[name="twitter:card"]',
+    'name',
+    'twitter:card',
+    meta.ogImage ? 'summary_large_image' : 'summary'
+  );
+  upsertMeta('meta[name="twitter:title"]', 'name', 'twitter:title', meta.title);
+  upsertMeta('meta[name="twitter:description"]', 'name', 'twitter:description', meta.description);
 
   if (meta.locale) {
     upsertMeta('meta[property="og:locale"]', 'property', 'og:locale', meta.locale.replace('-', '_'));
@@ -105,6 +113,7 @@ export function applySeoMetadata(meta: SeoMetadata): void {
   }
   if (meta.ogImage) {
     upsertMeta('meta[property="og:image"]', 'property', 'og:image', meta.ogImage);
+    upsertMeta('meta[name="twitter:image"]', 'name', 'twitter:image', meta.ogImage);
   }
   if (meta.canonicalPath && typeof window !== 'undefined') {
     const cleanPath = meta.canonicalPath.startsWith('/') ? meta.canonicalPath : `/${meta.canonicalPath}`;
@@ -155,5 +164,82 @@ export function buildProductJsonLd(
     brand: { '@type': 'Brand', name: storeName },
     ...(images.length > 0 ? { image: images } : {}),
     offers: offers.length === 1 ? offers[0] : offers,
+  };
+}
+
+export function buildWebSiteJsonLd(
+  storeName: string,
+  origin: string,
+  locale?: string
+): Record<string, unknown> {
+  const cleanOrigin = origin || 'https://example.invalid';
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    ...(locale ? { inLanguage: locale } : {}),
+    name: storeName,
+    url: cleanOrigin,
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${cleanOrigin}/search?q={search_term_string}`,
+      'query-input': 'required name=search_term_string',
+    },
+  };
+}
+
+export function buildBreadcrumbJsonLd(
+  items: readonly { readonly name: string; readonly path: string }[],
+  origin: string
+): Record<string, unknown> {
+  const cleanOrigin = origin || 'https://example.invalid';
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: item.name,
+      item: `${cleanOrigin}${item.path.startsWith('/') ? item.path : `/${item.path}`}`,
+    })),
+  };
+}
+
+export function buildCollectionPageJsonLd(
+  title: string,
+  description: string,
+  products: readonly Product[],
+  origin: string,
+  locale?: string
+): Record<string, unknown> {
+  const cleanOrigin = origin || 'https://example.invalid';
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    ...(locale ? { inLanguage: locale } : {}),
+    name: title,
+    description,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: products.length,
+      itemListElement: products.slice(0, 24).map((p, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        url: `${cleanOrigin}/products/${encodeURIComponent(p.handle)}`,
+        name: p.title,
+      })),
+    },
+  };
+}
+
+export function buildJsonLdGraph(
+  nodes: readonly Record<string, unknown>[]
+): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': nodes.map((node) => {
+      const rest: Record<string, unknown> = { ...node };
+      delete rest['@context'];
+      return rest;
+    }),
   };
 }

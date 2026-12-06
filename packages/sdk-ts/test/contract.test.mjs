@@ -1277,3 +1277,34 @@ test('M1.2 FerqoraClient transactional email settings, step-up MFA, and delivery
   assert.equal(calls[2].headers['Idempotency-Key'], 'idem-email-test-0001');
   assert.equal(calls[3].url, 'https://api.ferqora.app/api/v1/admin/notifications/email/deliveries?limit=25');
 });
+
+test('M1.3 FerqoraClient guided merchant onboarding endpoints', async () => {
+  const calls = [];
+  const client = new FerqoraClient({
+    baseUrl: 'https://api.ferqora.app/api/v1',
+    bearerToken: 'adm_owner_onboard_1',
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), method: init?.method, body: init?.body });
+      return new Response(
+        JSON.stringify({
+          store_id: 'st-1',
+          completed_steps: 2,
+          total_steps: 6,
+          percent_complete: 33,
+          is_complete: false,
+          steps: [],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    },
+  });
+
+  const status = await client.adminGetOnboardingStatus();
+  assert.equal(status.total_steps, 6);
+  await client.adminUpdateOnboardingState({ acknowledge_step: 'payments_configured' });
+
+  assert.equal(calls[0].url, 'https://api.ferqora.app/api/v1/admin/onboarding');
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[1].url, 'https://api.ferqora.app/api/v1/admin/onboarding');
+  assert.equal(calls[1].method, 'PUT');
+});

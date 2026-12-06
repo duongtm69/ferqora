@@ -6,7 +6,7 @@ import { useStorefront } from '../features/theme/ThemeContext';
 import { ProductCard } from '../components/ProductCard';
 import { EmptyState, ErrorState, ProductGridSkeleton } from '../components/States';
 import { formatStorefrontError } from '../lib/sdk';
-import { applySeoMetadata } from '../lib/seo';
+import { applySeoMetadata, buildWebSiteJsonLd } from '../lib/seo';
 
 export default function HomePage(): React.JSX.Element {
   const { client, config, configReady, theme, categories } = useStorefront();
@@ -15,20 +15,18 @@ export default function HomePage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
     applySeoMetadata({
       title: `${theme.brandName} — Online Storefront`,
       description: theme.hero.subheading,
       canonicalPath: '/',
       ogType: 'website',
       ogImage: theme.hero.imageUrl,
-      jsonLd: {
-        '@context': 'https://schema.org',
-        '@type': 'WebSite',
-        name: theme.brandName,
-        url: typeof window !== 'undefined' ? window.location.origin : undefined,
-      },
+      jsonLd: buildWebSiteJsonLd(theme.brandName, origin, config.defaultLocale),
+      locale: config.defaultLocale,
+      defaultLocale: config.defaultLocale,
     });
-  }, [theme.brandName, theme.hero.imageUrl, theme.hero.subheading]);
+  }, [config.defaultLocale, theme.brandName, theme.hero.imageUrl, theme.hero.subheading]);
 
   const loadFeatured = useCallback(async () => {
     if (!configReady) return;

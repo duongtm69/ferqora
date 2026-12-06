@@ -6,7 +6,12 @@ import { useI18n } from '../features/i18n/I18nContext';
 import { ProductCard } from '../components/ProductCard';
 import { EmptyState, ErrorState, ProductGridSkeleton } from '../components/States';
 import { formatStorefrontError } from '../lib/sdk';
-import { applySeoMetadata } from '../lib/seo';
+import {
+  applySeoMetadata,
+  buildBreadcrumbJsonLd,
+  buildCollectionPageJsonLd,
+  buildJsonLdGraph,
+} from '../lib/seo';
 
 const PAGE_SIZE = 12;
 
@@ -44,22 +49,41 @@ export default function CatalogPage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const title = activeCategory
       ? `${activeCategory.name} — ${theme.brandName}`
       : categoryHandle
         ? `${categoryHandle} — ${theme.brandName}`
         : `${t('catalog.allProducts')} — ${theme.brandName}`;
+    const description =
+      activeCategory?.description ||
+      `Browse published products in ${theme.brandName} with authoritative live pricing.`;
+    const canonicalPath = categoryHandle
+      ? `/categories/${encodeURIComponent(categoryHandle)}`
+      : '/products';
+    const crumbs = [
+      { name: t('nav.home'), path: '/' },
+      ...(categoryHandle
+        ? [
+            { name: t('nav.products'), path: '/products' },
+            { name: activeCategory?.name ?? categoryHandle, path: canonicalPath },
+          ]
+        : [{ name: t('nav.products'), path: '/products' }]),
+    ];
+
     applySeoMetadata({
       title,
-      description:
-        activeCategory?.description ||
-        `Browse published products in ${theme.brandName} with authoritative live pricing.`,
-      canonicalPath: categoryHandle ? `/categories/${encodeURIComponent(categoryHandle)}` : '/products',
+      description,
+      canonicalPath,
       locale,
       defaultLocale,
       enabledLocales,
+      jsonLd: buildJsonLdGraph([
+        buildCollectionPageJsonLd(title, description, products, origin, locale),
+        buildBreadcrumbJsonLd(crumbs, origin),
+      ]),
     });
-  }, [activeCategory, categoryHandle, defaultLocale, enabledLocales, locale, t, theme.brandName]);
+  }, [activeCategory, categoryHandle, defaultLocale, enabledLocales, locale, products, t, theme.brandName]);
 
   const loadFirstPage = useCallback(async () => {
     if (!configReady) return;

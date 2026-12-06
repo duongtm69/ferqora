@@ -4,6 +4,7 @@ import {
   Activity,
   AppWindow,
   Boxes,
+  CheckCircle2,
   FolderTree,
   Globe2,
   Languages,
@@ -56,6 +57,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     label: 'Home',
     items: [
       { label: 'Overview', path: '/', icon: <LayoutDashboard size={17} aria-hidden="true" />, permission: 'store.read' },
+      { label: 'Setup Guide', path: '/onboarding', icon: <CheckCircle2 size={17} aria-hidden="true" />, permission: 'store.read' },
     ],
   },
   {

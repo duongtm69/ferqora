@@ -1419,6 +1419,41 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /admin/onboarding:
+    get:
+      operationId: adminGetOnboardingStatus
+      tags: [AdminStore]
+      summary: Evaluate 6-step guided merchant store onboarding progress from live store state
+      security:
+        - adminBearer: []
+      responses:
+        '200':
+          description: Current 6-step merchant onboarding progress
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOnboardingStatusView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      operationId: adminUpdateOnboardingState
+      tags: [AdminStore]
+      summary: Acknowledge/unacknowledge manual onboarding steps or toggle banner dismissal
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateOnboardingStateRequest' }
+      responses:
+        '200':
+          description: Updated merchant onboarding progress
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOnboardingStatusView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /admin/orders/{order_id}/refunds:
     post:
       operationId: adminCreateRefund
@@ -7202,3 +7237,37 @@ components:
         sent_at: { type: [string, 'null'], format: date-time }
         dead_lettered_at: { type: [string, 'null'], format: date-time }
         created_at: { type: string, format: date-time }
+
+    OnboardingStepView:
+      type: object
+      required: [key, title, description, completed, auto_detected, acknowledged, action_path]
+      properties:
+        key: { type: string }
+        title: { type: string }
+        description: { type: string }
+        completed: { type: boolean }
+        auto_detected: { type: boolean }
+        acknowledged: { type: boolean }
+        action_path: { type: string }
+
+    AdminOnboardingStatusView:
+      type: object
+      required: [store_id, completed_steps, total_steps, percent_complete, is_complete, steps]
+      properties:
+        store_id: { type: string, format: uuid }
+        completed_steps: { type: integer }
+        total_steps: { type: integer }
+        percent_complete: { type: integer }
+        is_complete: { type: boolean }
+        dismissed_at: { type: [string, 'null'], format: date-time }
+        completed_at: { type: [string, 'null'], format: date-time }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/OnboardingStepView' }
+
+    UpdateOnboardingStateRequest:
+      type: object
+      properties:
+        acknowledge_step: { type: [string, 'null'] }
+        unacknowledge_step: { type: [string, 'null'] }
+        dismissed: { type: [boolean, 'null'] }

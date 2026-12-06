@@ -998,6 +998,9 @@ impl DbPoolConfig {
             .max_connections(self.max_connections)
             .min_connections(self.min_connections)
             .acquire_timeout(Duration::from_secs(self.acquire_timeout_secs))
+            .test_before_acquire(false)
+            .idle_timeout(Duration::from_secs(300))
+            .max_lifetime(Duration::from_secs(1800))
             .after_connect(move |conn, _meta| {
                 Box::pin(async move {
                     sqlx::query(&format!("SET statement_timeout = {stmt_timeout}"))
