@@ -5,6 +5,11 @@
 //! - Tables: `orders`, `order_lines`, `order_tax_lines`, `order_shipping_lines`, `order_discounts`, `order_addresses`, `order_status_events`, `order_adjustments`, `fulfillments`, `fulfillment_lines`, `shipments`, `returns`, `return_lines`
 //! - Allowed internal crate dependencies: `L0`, `L1`, `ferqora-inventory`, `ferqora-payment`, `ferqora-shipping`, `ferqora-tax`, `ferqora-promotion`, `ferqora-customer`, `ferqora-extension`
 
+pub mod pos;
+pub mod quotes;
+pub use pos::*;
+pub use quotes::*;
+
 use std::{collections::HashMap, str::FromStr};
 
 use chrono::{DateTime, Utc};

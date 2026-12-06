@@ -1345,3 +1345,37 @@ test('Wave 2 FerqoraClient covers theme editor, routing, gift cards, bulk jobs, 
   assert.equal(calls[2].headers['X-Ferqora-Publishable-Key'], 'pk_wave2');
   assert.equal(calls[8].headers['X-Step-Up-Verified'], 'true');
 });
+
+test('Wave 3 FerqoraClient covers B2B, bundles, WASM hooks, POS, GraphQL v2, SSO/SCIM, e-invoicing & SIEM', async () => {
+  const calls = [];
+  const client = new FerqoraClient({
+    baseUrl: 'https://api.ferqora.app/api/v1',
+    bearerToken: 'adm_wave3',
+    publishableKey: 'pk_wave3',
+    fetchImpl: async (url, init = {}) => {
+      calls.push({ url: String(url), method: init.method ?? 'GET', headers: init.headers ?? {} });
+      if (String(url).endsWith('/audit-export')) {
+        return new Response('{"action":"test"}\n', { status: 200 });
+      }
+      return new Response(JSON.stringify({ items: [], data: {}, ok: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+
+  await client.adminListB2bOrganizations();
+  await client.adminCreateB2bOrganization({ slug: 'acme', name: 'Acme', payment_terms: 'net_30', credit_limit_minor: 100000, currency: 'USD' });
+  await client.adminListBundles();
+  await client.adminUpsertBundle({ parent_product_id: 'p1', parent_variant_id: 'v1', bundle_kind: 'fixed_bundle', pricing_mode: 'fixed_bundle_price', components: [] });
+  await client.adminCreatePosRegister({ location_id: 'l1', code: 'pos-1', name: 'Front Desk' });
+  await client.adminUpsertSsoProvider('true', { provider_kind: 'oidc', slug: 'okta', issuer_url: 'https://okta.example.com', client_id: 'cid', enabled: true });
+  await client.adminIssueEInvoice({ order_id: 'o1', standard: 'vn_decree_70', seller_tax_id: '0101234567' });
+  const ndjson = await client.adminExportSiemAuditNdjson();
+  await client.queryStorefrontGraphqlV2('{ store { slug } }');
+
+  assert.equal(calls.length, 9);
+  assert.equal(ndjson.trim(), '{"action":"test"}');
+  assert.equal(calls[8].url, 'https://api.ferqora.app/api/v2/storefront/graphql');
+  assert.equal(calls[8].headers['X-Ferqora-Publishable-Key'], 'pk_wave3');
+});

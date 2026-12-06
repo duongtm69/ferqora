@@ -23,7 +23,8 @@ fn print_usage() {
            ferqora theme init <name> [--dir <path>] [--force] [--json]\n\
            ferqora theme validate <path> [--json]\n\
            ferqora extension init <name> [--dir <path>] [--force] [--json]\n\
-           ferqora extension validate <path> [--json]\n"
+           ferqora extension validate <path> [--json]\n\
+           ferqora migrate-import --platform <shopify|magento2> --store-slug <slug> --input <csv_file> [--json]\n"
     );
 }
 
@@ -147,6 +148,7 @@ async fn main() -> ExitCode {
         "restore" => run_restore_cmd(&args[1..], &vars, json_mode).await,
         "theme" => run_theme_cmd(&args[1..], json_mode),
         "extension" => run_extension_cmd(&args[1..], json_mode),
+        "migrate-import" => run_migrate_import_cmd(&args[1..], &vars, json_mode).await,
         other => {
             eprintln!("Unknown command: '{other}'");
             print_usage();
@@ -760,4 +762,97 @@ fn run_extension_cmd(args: &[String], json_mode: bool) -> Result<bool, DomainErr
             ),
         }),
     }
+}
+
+async fn run_migrate_import_cmd(
+    args: &[String],
+    vars: &HashMap<String, String>,
+    json_mode: bool,
+) -> Result<bool, DomainError> {
+    let mut platform_raw: Option<String> = None;
+    let mut store_slug: Option<String> = None;
+    let mut input_path: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--platform" => {
+                i += 1;
+                platform_raw = args.get(i).cloned();
+            }
+            "--store-slug" => {
+                i += 1;
+                store_slug = args.get(i).cloned();
+            }
+            "--input" => {
+                i += 1;
+                input_path = args.get(i).cloned();
+            }
+            "--json" => {}
+            other => {
+                return Err(DomainError::Validation {
+                    code: "INVALID_CLI_FLAG",
+                    message: format!("Unknown flag '{other}' for migrate-import"),
+                });
+            }
+        }
+        i += 1;
+    }
+    let platform: ferqora_migrator::SourcePlatform = platform_raw
+        .as_deref()
+        .ok_or_else(|| DomainError::Validation {
+            code: "MISSING_PLATFORM",
+            message: "--platform <shopify|magento2> is required".to_string(),
+        })?
+        .parse()?;
+    let slug = store_slug.ok_or_else(|| DomainError::Validation {
+        code: "MISSING_STORE_SLUG",
+        message: "--store-slug <slug> is required".to_string(),
+    })?;
+    let path = input_path.ok_or_else(|| DomainError::Validation {
+        code: "MISSING_INPUT_PATH",
+        message: "--input <file> is required".to_string(),
+    })?;
+    let csv = fs::read_to_string(&path).map_err(|e| DomainError::Validation {
+        code: "MIGRATION_INPUT_READ_FAILED",
+        message: format!("Failed to read {path}: {e}"),
+    })?;
+
+    let db_url = read_database_url(vars)?;
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(4)
+        .connect(&db_url)
+        .await
+        .map_err(|e| DomainError::Database(e.to_string()))?;
+    let store_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM stores WHERE slug = $1")
+        .bind(slug.trim())
+        .fetch_optional(&pool)
+        .await?
+        .ok_or_else(|| DomainError::NotFound {
+            code: "STORE_NOT_FOUND",
+            message: format!("Store '{slug}' not found"),
+        })?;
+    let rep = ferqora_migrator::import_legacy_orders_idempotent(
+        &pool,
+        ferqora_store::StoreScopeGuard::new(ferqora_foundation::StoreId::from_uuid(store_id)),
+        None,
+        ferqora_foundation::RequestId::new(),
+        platform,
+        &csv,
+    )
+    .await?;
+    if json_mode {
+        println!("{}", serde_json::to_string_pretty(&rep).unwrap_or_default());
+    } else {
+        println!(
+            "Migrated {} orders ({}): inserted={}, skipped={}, source_total_minor={}, db_total_minor={}, parity={}",
+            rep.rows_parsed,
+            rep.platform.as_str(),
+            rep.rows_inserted,
+            rep.rows_skipped_idempotent,
+            rep.source_total_minor,
+            rep.reconciled_db_total_minor,
+            rep.financial_parity_verified
+        );
+    }
+    Ok(rep.financial_parity_verified)
 }

@@ -137,6 +137,20 @@ use wave2_handlers::{
     handle_admin_upsert_routing_policy, handle_storefront_get_theme_layout,
 };
 
+mod graphql_v2;
+use graphql_v2::handle_storefront_graphql_v2;
+
+mod wave3_handlers;
+use wave3_handlers::{
+    handle_admin_add_b2b_member, handle_admin_close_pos_shift, handle_admin_convert_b2b_quote,
+    handle_admin_create_b2b_org, handle_admin_create_b2b_quote, handle_admin_create_pos_register,
+    handle_admin_execute_wasm_hook, handle_admin_export_siem_audit, handle_admin_issue_einvoice,
+    handle_admin_list_b2b_orgs, handle_admin_list_bundles, handle_admin_open_pos_shift,
+    handle_admin_register_wasm_hook, handle_admin_reserve_bundle, handle_admin_scim_upsert_user,
+    handle_admin_sync_pos_offline, handle_admin_upsert_bundle, handle_admin_upsert_siem_sink,
+    handle_admin_upsert_sso_provider,
+};
+
 mod market_access_handlers;
 mod readiness_handlers;
 pub mod readiness_service;
@@ -1615,6 +1629,79 @@ pub fn build_api_router(state: ApiAppState) -> Router {
         .route(
             "/api/v1/admin/adapters/{adapter_kind}",
             get(handle_admin_get_adapter_config).put(handle_admin_upsert_adapter_config),
+        )
+        // Wave 3 Enterprise v2.0 Routes (M3.1–M3.6)
+        .route(
+            "/api/v2/storefront/graphql",
+            post(handle_storefront_graphql_v2),
+        )
+        .route(
+            "/api/v1/admin/b2b/organizations",
+            get(handle_admin_list_b2b_orgs).post(handle_admin_create_b2b_org),
+        )
+        .route(
+            "/api/v1/admin/b2b/organizations/{organization_id}/members",
+            post(handle_admin_add_b2b_member),
+        )
+        .route(
+            "/api/v1/admin/b2b/quotes",
+            post(handle_admin_create_b2b_quote),
+        )
+        .route(
+            "/api/v1/admin/b2b/quotes/{quote_id}/convert",
+            post(handle_admin_convert_b2b_quote),
+        )
+        .route(
+            "/api/v1/admin/catalog/bundles",
+            get(handle_admin_list_bundles).put(handle_admin_upsert_bundle),
+        )
+        .route(
+            "/api/v1/admin/inventory/bundles/reserve",
+            post(handle_admin_reserve_bundle),
+        )
+        .route(
+            "/api/v1/admin/extensions/wasm-hooks",
+            post(handle_admin_register_wasm_hook),
+        )
+        .route(
+            "/api/v1/admin/extensions/wasm-hooks/{hook_id}/execute",
+            post(handle_admin_execute_wasm_hook),
+        )
+        .route(
+            "/api/v1/admin/pos/registers",
+            post(handle_admin_create_pos_register),
+        )
+        .route(
+            "/api/v1/admin/pos/shifts",
+            post(handle_admin_open_pos_shift),
+        )
+        .route(
+            "/api/v1/admin/pos/shifts/{shift_id}/offline-sync",
+            post(handle_admin_sync_pos_offline),
+        )
+        .route(
+            "/api/v1/admin/pos/shifts/{shift_id}/close",
+            post(handle_admin_close_pos_shift),
+        )
+        .route(
+            "/api/v1/admin/enterprise/sso-providers",
+            put(handle_admin_upsert_sso_provider),
+        )
+        .route(
+            "/api/v1/admin/enterprise/scim/users",
+            post(handle_admin_scim_upsert_user),
+        )
+        .route(
+            "/api/v1/admin/tax/einvoices",
+            post(handle_admin_issue_einvoice),
+        )
+        .route(
+            "/api/v1/admin/enterprise/siem/sinks/{sink_kind}",
+            put(handle_admin_upsert_siem_sink),
+        )
+        .route(
+            "/api/v1/admin/enterprise/siem/audit-export",
+            get(handle_admin_export_siem_audit),
         )
         .route(
             "/api/v1/admin/customers/{customer_id}/anonymize",

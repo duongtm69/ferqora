@@ -220,7 +220,7 @@ def main() -> int:
             "FERQORA_BOOTSTRAP_ADMIN_PASSWORD": ADMIN_PASS,
         }
         mig_out = json.loads(run_cmd([str(ferqora_bin), "migrate", "--json"], env=env).stdout)
-        assert mig_out["current_schema_version"] == 23
+        assert mig_out["current_schema_version"] == 28
         counts_before = governance_counts(db_name)
         assert counts_before == "0,16,16,0"
         ok("E2E-12G05-01", f"Disposable PG16 DB {db_name} migrated v1..v18 ({counts_before})")

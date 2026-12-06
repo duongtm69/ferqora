@@ -443,7 +443,7 @@ def main():
         t_db_restored_mono = time.perf_counter()
         t_db_restored_utc = utc_now()
         db_restore_ms = round((t_db_restored_mono - t_pgrest0) * 1000.0, 1)
-        assert rest_json["checksum_verified"] is True and rest_json["restored_schema_version"] == 23
+        assert rest_json["checksum_verified"] is True and rest_json["restored_schema_version"] == 28
         assert rest_json["store_count"] == 1 and rest_json["product_count"] == 1 and rest_json["order_count"] == 1
 
         # Reconcile least-privilege runtime role on restored DR DB before starting isolated DR API

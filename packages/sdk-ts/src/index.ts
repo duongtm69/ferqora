@@ -2719,6 +2719,158 @@ export class FerqoraClient {
     );
   }
 
+  public adminListB2bOrganizations(): Promise<{ readonly items: readonly Record<string, unknown>[] }> {
+    return this.request('GET', '/admin/b2b/organizations');
+  }
+
+  public adminCreateB2bOrganization(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.request('POST', '/admin/b2b/organizations', { body });
+  }
+
+  public adminAddB2bMember(
+    organizationId: string,
+    body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    return this.request(
+      'POST',
+      `/admin/b2b/organizations/${encodeURIComponent(organizationId)}/members`,
+      { body }
+    );
+  }
+
+  public adminCreateB2bQuote(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.request('POST', '/admin/b2b/quotes', { body });
+  }
+
+  public adminConvertB2bQuote(
+    quoteId: string,
+    customerEmail: string
+  ): Promise<Record<string, unknown>> {
+    return this.request('POST', `/admin/b2b/quotes/${encodeURIComponent(quoteId)}/convert`, {
+      body: { customer_email: customerEmail },
+    });
+  }
+
+  public adminListBundles(): Promise<{ readonly items: readonly Record<string, unknown>[] }> {
+    return this.request('GET', '/admin/catalog/bundles');
+  }
+
+  public adminUpsertBundle(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.request('PUT', '/admin/catalog/bundles', { body });
+  }
+
+  public adminReserveBundleInventory(
+    parentVariantId: string,
+    quantity: number
+  ): Promise<Record<string, unknown>> {
+    return this.request('POST', '/admin/inventory/bundles/reserve', {
+      body: { parent_variant_id: parentVariantId, quantity },
+    });
+  }
+
+  public adminRegisterWasmHook(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.request('POST', '/admin/extensions/wasm-hooks', { body });
+  }
+
+  public adminExecuteWasmHook(
+    hookId: string,
+    arg0: number,
+    arg1: number
+  ): Promise<Record<string, unknown>> {
+    return this.request('POST', `/admin/extensions/wasm-hooks/${encodeURIComponent(hookId)}/execute`, {
+      body: { arg0, arg1 },
+    });
+  }
+
+  public adminCreatePosRegister(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.request('POST', '/admin/pos/registers', { body });
+  }
+
+  public adminOpenPosShift(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.request('POST', '/admin/pos/shifts', { body });
+  }
+
+  public adminSyncPosOffline(
+    shiftId: string,
+    items: readonly Record<string, unknown>[]
+  ): Promise<Record<string, unknown>> {
+    return this.request('POST', `/admin/pos/shifts/${encodeURIComponent(shiftId)}/offline-sync`, {
+      body: { items },
+    });
+  }
+
+  public adminClosePosShift(
+    shiftId: string,
+    countedCashMinor: number
+  ): Promise<Record<string, unknown>> {
+    return this.request('POST', `/admin/pos/shifts/${encodeURIComponent(shiftId)}/close`, {
+      body: { counted_cash_minor: countedCashMinor },
+    });
+  }
+
+  public adminUpsertSsoProvider(
+    stepUpVerified: string,
+    body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    return this.request('PUT', '/admin/enterprise/sso-providers', { body, stepUpVerified });
+  }
+
+  public adminScimUpsertUser(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.request('POST', '/admin/enterprise/scim/users', { body });
+  }
+
+  public adminIssueEInvoice(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.request('POST', '/admin/tax/einvoices', { body });
+  }
+
+  public adminUpsertSiemSink(
+    stepUpVerified: string,
+    sinkKind: string,
+    body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    return this.request(
+      'PUT',
+      `/admin/enterprise/siem/sinks/${encodeURIComponent(sinkKind)}`,
+      { body, stepUpVerified }
+    );
+  }
+
+  public async adminExportSiemAuditNdjson(): Promise<string> {
+    const headers: Record<string, string> = { Accept: 'application/x-ndjson' };
+    if (this.bearerToken !== undefined) {
+      headers['Authorization'] = `Bearer ${this.bearerToken}`;
+    }
+    const res = await this.fetchFn(`${this.baseUrl}/admin/enterprise/siem/audit-export`, {
+      method: 'GET',
+      headers,
+    });
+    if (!res.ok) {
+      throw new FerqoraApiError(res.status, (await res.json()) as ApiError);
+    }
+    return res.text();
+  }
+
+  public async queryStorefrontGraphqlV2(query: string): Promise<Record<string, unknown>> {
+    const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '');
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    };
+    if (this.publishableKey !== undefined) {
+      headers['X-Ferqora-Publishable-Key'] = this.publishableKey;
+    }
+    const res = await this.fetchFn(`${rootUrl}/api/v2/storefront/graphql`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ query }),
+    });
+    const payload = (await res.json()) as Record<string, unknown>;
+    if (!res.ok) {
+      throw new FerqoraApiError(res.status, payload as unknown as ApiError);
+    }
+    return payload;
+  }
+
   public adminCaptureStripePayment(
     orderId: string,
     idempotencyKey: string,

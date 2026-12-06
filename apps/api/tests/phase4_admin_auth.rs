@@ -197,7 +197,7 @@ async fn p4_01_bootstrap_initial_admin_concurrency_encryption_and_migrations() {
         .unwrap();
     assert_eq!(
         applied_v9_12,
-        vec![9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+        vec![9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
     );
     assert_eq!(
         MigrationRunner::current_version(&upg_pool).await.unwrap(),
@@ -206,6 +206,13 @@ async fn p4_01_bootstrap_initial_admin_concurrency_encryption_and_migrations() {
 
     // Verify down + re-up migration for 0023..0009
     for down_sql in [
+        include_str!(
+            "../../../db/migrations/0028_wave3_enterprise_sso_scim_einvoicing_siem.down.sql"
+        ),
+        include_str!("../../../db/migrations/0027_wave3_pos_channel.down.sql"),
+        include_str!("../../../db/migrations/0026_wave3_wasm_policy_hooks.down.sql"),
+        include_str!("../../../db/migrations/0025_wave3_composite_products_bundles.down.sql"),
+        include_str!("../../../db/migrations/0024_wave3_b2b_organizations_quotes.down.sql"),
         include_str!("../../../db/migrations/0023_wave2_analytics_and_extended_adapters.down.sql"),
         include_str!("../../../db/migrations/0022_wave2_gift_cards_credit_bulk_jobs.down.sql"),
         include_str!("../../../db/migrations/0021_wave2_inventory_routing.down.sql"),
@@ -252,7 +259,7 @@ async fn p4_01_bootstrap_initial_admin_concurrency_encryption_and_migrations() {
         .unwrap();
     assert_eq!(
         reapplied,
-        vec![9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+        vec![9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
     );
     upg_pool.close().await;
 
@@ -270,7 +277,10 @@ async fn p4_01_bootstrap_initial_admin_concurrency_encryption_and_migrations() {
         .unwrap();
     assert_eq!(
         applied_all,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+        vec![
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+            25, 26, 27, 28
+        ]
     );
 
     // Scenario 4b: Weak password (< 12 chars) rejected before any state is written

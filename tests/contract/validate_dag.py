@@ -33,6 +33,7 @@ ALLOWED_INTERNAL_DEPS = {
     "ferqora-promotion": {"ferqora-foundation", "ferqora-observability", "ferqora-store", "ferqora-catalog", "ferqora-customer"},
     "ferqora-content": {"ferqora-foundation", "ferqora-observability", "ferqora-store"},
     "ferqora-extension": {"ferqora-foundation", "ferqora-observability", "ferqora-store", "ferqora-identity"},
+    "ferqora-migrator": {"ferqora-foundation", "ferqora-observability", "ferqora-store"},
     # L3
     "ferqora-cart": {
         "ferqora-foundation", "ferqora-observability", "ferqora-store", "ferqora-identity",
@@ -59,7 +60,7 @@ ALLOWED_INTERNAL_DEPS = {
         "ferqora-foundation", "ferqora-observability", "ferqora-store", "ferqora-identity",
         "ferqora-customer", "ferqora-catalog", "ferqora-pricing", "ferqora-inventory",
         "ferqora-shipping", "ferqora-tax", "ferqora-promotion", "ferqora-content",
-        "ferqora-extension", "ferqora-cart", "ferqora-payment", "ferqora-orders", "ferqora-checkout",
+        "ferqora-extension", "ferqora-migrator", "ferqora-cart", "ferqora-payment", "ferqora-orders", "ferqora-checkout",
     },
     "ferqora-worker": {
         "ferqora-foundation", "ferqora-observability", "ferqora-store",
@@ -67,7 +68,7 @@ ALLOWED_INTERNAL_DEPS = {
     },
     "ferqora-cli": {
         "ferqora-foundation", "ferqora-observability", "ferqora-store",
-        "ferqora-identity", "ferqora-content", "ferqora-extension", "ferqora-api",
+        "ferqora-identity", "ferqora-content", "ferqora-extension", "ferqora-migrator", "ferqora-api",
     },
 }
 

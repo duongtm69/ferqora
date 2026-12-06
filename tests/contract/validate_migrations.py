@@ -329,12 +329,17 @@ def main():
             f"Migration 0019 missing required schema element: {required_token}"
         )
 
-    # 2j. Verify Wave 2 migrations 0020..0023
+    # 2j. Verify Wave 2..3 migrations 0020..0028
     wave2_checks = {
         20: ("theme_page_layouts", "theme_layout_revisions", "published_etag"),
         21: ("inventory_routing_policies", "order_fulfillment_splits"),
         22: ("gift_cards", "gift_card_transactions", "customer_store_credit_ledgers", "bulk_import_export_jobs", "forbid_wave2_ledger_mutation"),
         23: ("analytics_daily_store_metrics", "analytics_cohort_retention", "analytics_checkout_funnel", "store_adapter_configs", "secret_ciphertext"),
+        24: ("b2b_organizations", "b2b_organization_members", "b2b_quotes", "b2b_quote_lines"),
+        25: ("product_bundles", "product_bundle_components"),
+        26: ("wasm_policy_hooks", "wasm_policy_executions", "wasm_sha256"),
+        27: ("pos_registers", "pos_shifts", "pos_offline_transactions"),
+        28: ("enterprise_sso_providers", "scim_directory_users", "einvoice_submissions", "siem_sink_configs"),
     }
     for ver, tokens in wave2_checks.items():
         if latest_ver >= ver:

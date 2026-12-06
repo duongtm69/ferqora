@@ -178,14 +178,14 @@ async fn insert_seven_valid_gates_in_tx(
 #[tokio::test]
 async fn p5_12g_01_fresh_v0_to_v18_live_v17_upgrade_and_rollback_roundtrip() {
     let (db_name, pool) = create_isolated_db("fq_p512g01_mig").await;
-    assert_eq!(LATEST_SCHEMA_VERSION, 23);
+    assert_eq!(LATEST_SCHEMA_VERSION, 28);
 
-    // 1. Fresh v0 -> v23 via MigrationRunner
+    // 1. Fresh v0 -> v28 via MigrationRunner
     let applied = MigrationRunner::run_pending_migrations(&pool)
         .await
-        .expect("fresh v0 -> v23 migration");
-    assert_eq!(applied, (1..=23).collect::<Vec<i64>>());
-    assert_eq!(MigrationRunner::current_version(&pool).await.unwrap(), 23);
+        .expect("fresh v0 -> v28 migration");
+    assert_eq!(applied, (1..=28).collect::<Vec<i64>>());
+    assert_eq!(MigrationRunner::current_version(&pool).await.unwrap(), 28);
 
     // Verify exact 3 new tables exist and ZERO 4th sanctions-feed table exists
     type TableCheckTuple = (
@@ -257,6 +257,13 @@ async fn p5_12g_01_fresh_v0_to_v18_live_v17_upgrade_and_rollback_roundtrip() {
 
     // 2. Roll back 0023..0018 -> v17, seed real historical v17 rows, then live-upgrade v17 -> v23
     for down_sql in [
+        include_str!(
+            "../../../db/migrations/0028_wave3_enterprise_sso_scim_einvoicing_siem.down.sql"
+        ),
+        include_str!("../../../db/migrations/0027_wave3_pos_channel.down.sql"),
+        include_str!("../../../db/migrations/0026_wave3_wasm_policy_hooks.down.sql"),
+        include_str!("../../../db/migrations/0025_wave3_composite_products_bundles.down.sql"),
+        include_str!("../../../db/migrations/0024_wave3_b2b_organizations_quotes.down.sql"),
         include_str!("../../../db/migrations/0023_wave2_analytics_and_extended_adapters.down.sql"),
         include_str!("../../../db/migrations/0022_wave2_gift_cards_credit_bulk_jobs.down.sql"),
         include_str!("../../../db/migrations/0021_wave2_inventory_routing.down.sql"),
@@ -333,11 +340,11 @@ async fn p5_12g_01_fresh_v0_to_v18_live_v17_upgrade_and_rollback_roundtrip() {
     .await
     .unwrap();
 
-    // Live upgrade v17 -> v23
+    // Live upgrade v17 -> v28
     let upgraded = MigrationRunner::run_pending_migrations(&pool)
         .await
-        .expect("live upgrade v17 -> v23");
-    assert_eq!(upgraded, vec![18, 19, 20, 21, 22, 23]);
+        .expect("live upgrade v17 -> v28");
+    assert_eq!(upgraded, vec![18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
 
     // Verify all v17 historical rows preserved unmodified and additive FKs are NULL
     let (order_total, fx_state, fx_ev_fk, fx_ap_fk): (i64, String, Option<Uuid>, Option<Uuid>) =

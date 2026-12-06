@@ -203,7 +203,10 @@ async fn migration_clean_room_v12_and_live_v11_to_v12_upgrade_preserve_monetary_
         .unwrap();
     assert_eq!(
         applied,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+        vec![
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+            25, 26, 27, 28
+        ]
     );
     assert_eq!(
         MigrationRunner::current_version(&clean_pool).await.unwrap(),
@@ -239,6 +242,13 @@ async fn migration_clean_room_v12_and_live_v11_to_v12_upgrade_preserve_monetary_
 
     // Verify 0023..0012 rollback -> deterministic re-up on clean DB
     for down_sql in [
+        include_str!(
+            "../../../db/migrations/0028_wave3_enterprise_sso_scim_einvoicing_siem.down.sql"
+        ),
+        include_str!("../../../db/migrations/0027_wave3_pos_channel.down.sql"),
+        include_str!("../../../db/migrations/0026_wave3_wasm_policy_hooks.down.sql"),
+        include_str!("../../../db/migrations/0025_wave3_composite_products_bundles.down.sql"),
+        include_str!("../../../db/migrations/0024_wave3_b2b_organizations_quotes.down.sql"),
         include_str!("../../../db/migrations/0023_wave2_analytics_and_extended_adapters.down.sql"),
         include_str!("../../../db/migrations/0022_wave2_gift_cards_credit_bulk_jobs.down.sql"),
         include_str!("../../../db/migrations/0021_wave2_inventory_routing.down.sql"),
@@ -286,7 +296,7 @@ async fn migration_clean_room_v12_and_live_v11_to_v12_upgrade_preserve_monetary_
         .unwrap();
     assert_eq!(
         reapplied,
-        vec![12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+        vec![12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
     );
     let (after_reup_cnt,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM currencies")
         .fetch_one(&clean_pool)
@@ -370,7 +380,7 @@ async fn migration_clean_room_v12_and_live_v11_to_v12_upgrade_preserve_monetary_
         .unwrap();
     assert_eq!(
         upgraded,
-        vec![12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+        vec![12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
     );
     assert_eq!(
         MigrationRunner::current_version(&upg_pool).await.unwrap(),

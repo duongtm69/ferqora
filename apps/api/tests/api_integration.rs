@@ -691,7 +691,10 @@ async fn migration_runner_validates_upgrade_from_v1_to_v2_and_detects_checksum_t
         .unwrap();
     assert_eq!(
         applied,
-        vec![2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+        vec![
+            2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+            26, 27, 28
+        ]
     );
     assert_eq!(
         MigrationRunner::current_version(&upg_pool).await.unwrap(),

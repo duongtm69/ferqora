@@ -360,6 +360,7 @@ dependencies = [
  "ferqora-foundation",
  "ferqora-identity",
  "ferqora-inventory",
+ "ferqora-migrator",
  "ferqora-observability",
  "ferqora-orders",
  "ferqora-payment",
@@ -368,8 +369,10 @@ dependencies = [
  "ferqora-shipping",
  "ferqora-store",
  "ferqora-tax",
+ "hex",
  "serde",
  "serde_json",
+ "sha2",
  "sqlx",
  "tokio",
  "tower",
@@ -439,6 +442,7 @@ dependencies = [
  "ferqora-extension",
  "ferqora-foundation",
  "ferqora-identity",
+ "ferqora-migrator",
  "ferqora-observability",
  "ferqora-store",
  "hex",
@@ -563,6 +567,19 @@ dependencies = [
  "serde_json",
  "sqlx",
  "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "ferqora-migrator"
+version = "0.1.0"
+dependencies = [
+ "ferqora-foundation",
+ "ferqora-observability",
+ "ferqora-store",
+ "serde",
+ "serde_json",
+ "sqlx",
  "uuid",
 ]
 
