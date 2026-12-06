@@ -2157,7 +2157,7 @@ async fn p4_02_crypto_fqmf1_to_fqmf2_pbkdf2_v3_mfa_enrollment_and_v10_migration(
     let applied_v10 = MigrationRunner::run_pending_migrations(&v9_pool)
         .await
         .unwrap();
-    assert_eq!(applied_v10, vec![10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    assert_eq!(applied_v10, vec![10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
     assert_eq!(
         MigrationRunner::current_version(&v9_pool).await.unwrap(),
         LATEST_SCHEMA_VERSION

@@ -9,6 +9,7 @@ import {
   Languages,
   LayoutDashboard,
   LogOut,
+  Mail,
   Menu,
   Package,
   Palette,
@@ -103,6 +104,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     label: 'Settings',
     items: [
       { label: 'Store Settings', path: '/settings/store', icon: <Settings size={17} aria-hidden="true" />, permission: 'store.read' },
+      { label: 'Email Notifications', path: '/settings/notifications', icon: <Mail size={17} aria-hidden="true" />, permission: 'store.read' },
       { label: 'Markets', path: '/settings/markets', icon: <Globe2 size={17} aria-hidden="true" />, permission: 'store.read' },
       { label: 'Localization', path: '/settings/localization', icon: <Languages size={17} aria-hidden="true" />, permission: ['store.read', 'catalog.read'] },
       { label: 'FX & Currency', path: '/settings/fx', icon: <RefreshCw size={17} aria-hidden="true" />, permission: ['store.read', 'pricing.write'] },

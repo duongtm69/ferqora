@@ -312,6 +312,23 @@ def main():
         f"Expected exactly 5 unique authoritative owner approval source documents, verified {len(verified_docs)}"
     )
 
+    # 2i. Verify migration 0019 (transactional email engine & merchant onboarding states)
+    mig19_files = list(MIG_DIR.glob("0019_*.up.sql"))
+    assert len(mig19_files) == 1, "Expected exactly one 0019_*.up.sql migration file"
+    mig19_sql = mig19_files[0].read_text(encoding="utf-8")
+    for required_token in (
+        "store_email_configs",
+        "email_deliveries",
+        "store_onboarding_states",
+        "credential_ciphertext",
+        "recipient_email_ciphertext",
+        "ferqora_runtime_role",
+        "INSERT INTO schema_version",
+    ):
+        assert required_token in mig19_sql, (
+            f"Migration 0019 missing required schema element: {required_token}"
+        )
+
     # 3. Verify CI workflow matches latest schema version and executes all required E2E suites
     ci_raw = CI_YML.read_text(encoding="utf-8")
     ci_data = yaml.safe_load(ci_raw)

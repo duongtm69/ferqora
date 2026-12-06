@@ -114,6 +114,12 @@ use stripe_handlers::{
     handle_storefront_get_payment_config, handle_storefront_reconcile_payment_intent,
 };
 
+mod notification_handlers;
+use notification_handlers::{
+    handle_admin_get_email_config, handle_admin_list_email_deliveries,
+    handle_admin_send_test_email, handle_admin_upsert_email_config,
+};
+
 mod market_access_handlers;
 mod readiness_handlers;
 pub mod readiness_service;
@@ -1510,6 +1516,18 @@ pub fn build_api_router(state: ApiAppState) -> Router {
         .route(
             "/api/v1/admin/settings/payments/stripe/{mode}",
             delete(handle_admin_revoke_stripe_config),
+        )
+        .route(
+            "/api/v1/admin/settings/notifications/email",
+            get(handle_admin_get_email_config).put(handle_admin_upsert_email_config),
+        )
+        .route(
+            "/api/v1/admin/settings/notifications/email/test",
+            post(handle_admin_send_test_email),
+        )
+        .route(
+            "/api/v1/admin/notifications/email/deliveries",
+            get(handle_admin_list_email_deliveries),
         )
         .route(
             "/api/v1/admin/customers/{customer_id}/anonymize",

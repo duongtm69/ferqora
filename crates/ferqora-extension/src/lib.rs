@@ -41,6 +41,9 @@ use tokio::{
 use url::{Host, Url};
 use uuid::Uuid;
 
+pub mod email;
+pub use email::*;
+
 type HmacSha256 = Hmac<Sha256>;
 
 pub const EXTENSION_SDK_CONTRACT_MAJOR: u32 = 1;

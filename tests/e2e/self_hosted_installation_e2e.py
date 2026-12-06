@@ -622,17 +622,17 @@ def main():
         )
         rest_json = json.loads(rest_res.stdout)
         assert rest_json["checksum_verified"] is True
-        assert rest_json["restored_schema_version"] == 18
+        assert rest_json["restored_schema_version"] == 19
         assert rest_json["store_count"] == 1 and rest_json["product_count"] == 1
-        ok("C13", f"ferqora backup ({bak_json['byte_size']}B) & restore verified (schema v18, checksum OK, 1 store, 1 product)")
+        ok("C13", f"ferqora backup ({bak_json['byte_size']}B) & restore verified (schema v19, checksum OK, 1 store, 1 product)")
 
-        # 11. Upgrade verification: v17 -> v18 via `ferqora migrate` on fresh disposable DB
+        # 11. Upgrade verification: v18 -> v19 via `ferqora migrate` on fresh disposable DB
         run_cmd(
             compose_base + ["exec", "-T", "postgres", "createdb", "-U", "ferqora", "ferqora_upgrade_v15"],
             cwd=clean_dir,
         )
-        # Apply 0001..0017 manually + record schema_version 1..17, then run `ferqora migrate`
-        for ver in range(1, 18):
+        # Apply 0001..0018 manually + record schema_version 1..18, then run `ferqora migrate`
+        for ver in range(1, 19):
             mig_files = sorted((clean_dir / "db" / "migrations").glob(f"{ver:04d}_*.up.sql"))
             assert len(mig_files) == 1
             sql_text = mig_files[0].read_text(encoding="utf-8")
@@ -690,9 +690,9 @@ def main():
             cwd=clean_dir,
         )
         upg_json = json.loads(upg_res.stdout)
-        assert upg_json["applied_versions"] == [18] and upg_json["current_schema_version"] == 18
+        assert upg_json["applied_versions"] == [19] and upg_json["current_schema_version"] == 19
         assert upg_json["runtime_role_reconciled"] == env_map["POSTGRES_RUNTIME_USER"]
-        ok("C14", "Upgrade verification passed: v17 -> v18 applied cleanly via `ferqora migrate` with production runtime-role reconciliation")
+        ok("C14", "Upgrade verification passed: v18 -> v19 applied cleanly via `ferqora migrate` with production runtime-role reconciliation")
 
         # 12. Restart persistence check
         run_cmd(compose_base + ["restart", "ferqora-api", "ferqora-worker", "proxy"], cwd=clean_dir)

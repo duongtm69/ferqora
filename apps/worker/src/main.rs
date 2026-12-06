@@ -65,12 +65,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let _ = shutdown_tx.send(true);
     });
 
+    let master_key_bytes = config.master_key.expose_secret().as_bytes().to_vec();
     let engine = WorkerEngine::new(
         pool.clone(),
         config.batch_size,
         Arc::new(DefaultOutboxDispatcher),
     )
-    .with_default_webhook_delivery(config.master_key.expose_secret().as_bytes().to_vec(), 1);
+    .with_default_webhook_delivery(master_key_bytes.clone(), 1)
+    .with_default_email_delivery(master_key_bytes, 1, config.is_production_like);
     engine
         .run_until_shutdown(Duration::from_millis(config.poll_interval_ms), shutdown_rx)
         .await?;

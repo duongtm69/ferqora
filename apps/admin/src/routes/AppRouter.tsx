@@ -95,6 +95,11 @@ const CustomersPage = lazy(() =>
 const ActivityLogPage = lazy(() =>
   import('../features/activity/ActivityLogPage').then((m) => ({ default: m.ActivityLogPage }))
 );
+const NotificationsPage = lazy(() =>
+  import('../features/notifications/NotificationsPage').then((m) => ({
+    default: m.NotificationsPage,
+  }))
+);
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -361,6 +366,16 @@ export const AppRouter: React.FC = () => (
           <Suspense fallback={<LoadingSkeleton rows={5} />}>
             <RequirePermission permission="store.read">
               <StoreSettingsPage />
+            </RequirePermission>
+          </Suspense>
+        }
+      />
+      <Route
+        path="settings/notifications"
+        element={
+          <Suspense fallback={<LoadingSkeleton rows={5} />}>
+            <RequirePermission permission="store.read">
+              <NotificationsPage />
             </RequirePermission>
           </Suspense>
         }

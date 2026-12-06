@@ -1052,8 +1052,10 @@ pub const MIGRATION_0017_UP_SQL: &str =
     include_str!("../../../db/migrations/0017_phase5_global_fx_currency_conversion.up.sql");
 pub const MIGRATION_0018_UP_SQL: &str =
     include_str!("../../../db/migrations/0018_phase5_global_readiness_evidence_ledger.up.sql");
+pub const MIGRATION_0019_UP_SQL: &str =
+    include_str!("../../../db/migrations/0019_phase5_transactional_email_and_onboarding.up.sql");
 
-pub const LATEST_SCHEMA_VERSION: i64 = 18;
+pub const LATEST_SCHEMA_VERSION: i64 = 19;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppliedMigration {
@@ -1192,6 +1194,14 @@ impl MigrationRunner {
                 MIGRATION_0018_UP_SQL,
                 hex::encode(Sha256::digest(
                     b"0018_phase5_global_readiness_evidence_ledger_v1",
+                )),
+            ),
+            (
+                19,
+                "0019_phase5_transactional_email_and_onboarding",
+                MIGRATION_0019_UP_SQL,
+                hex::encode(Sha256::digest(
+                    b"0019_phase5_transactional_email_and_onboarding_v1",
                 )),
             ),
         ]

@@ -173,18 +173,25 @@ async fn seed_store_with_owner(
 #[tokio::test]
 async fn p5_12f_clean_v17_migration_rollback_and_live_v16_upgrade_invariants() {
     let (db_name, _db_url, pool) = create_isolated_db("fq_p512f_mig").await;
-    assert_eq!(LATEST_SCHEMA_VERSION, 18);
+    assert_eq!(LATEST_SCHEMA_VERSION, 19);
 
-    // 1. Migrate clean install v1..v18
+    // 1. Migrate clean install v1..v19
     let applied = MigrationRunner::run_pending_migrations(&pool)
         .await
-        .expect("migrate v1..v18");
+        .expect("migrate v1..v19");
     assert_eq!(
         applied,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     );
 
-    // Roll back 0018 + 0017 cleanly, seed legacy v16 store, then upgrade v16 -> v18!
+    // Roll back 0019 + 0018 + 0017 cleanly, seed legacy v16 store, then upgrade v16 -> v19!
+    let down_0019 = include_str!(
+        "../../../db/migrations/0019_phase5_transactional_email_and_onboarding.down.sql"
+    );
+    sqlx::raw_sql(down_0019)
+        .execute(&pool)
+        .await
+        .expect("rollback 0019 down");
     let down_0018 = include_str!(
         "../../../db/migrations/0018_phase5_global_readiness_evidence_ledger.down.sql"
     );
@@ -210,7 +217,7 @@ async fn p5_12f_clean_v17_migration_rollback_and_live_v16_upgrade_invariants() {
     let upgraded = MigrationRunner::run_pending_migrations(&pool)
         .await
         .expect("upgrade v16 -> v18");
-    assert_eq!(upgraded, vec![17, 18]);
+    assert_eq!(upgraded, vec![17, 18, 19]);
 
     // Legacy store preserved, and strict zero invariants hold!
     let (store_cnt, active_fx_prov, fx_obs_cnt, supported_cnt, residency_cnt, active_pay_cnt): (

@@ -182,7 +182,7 @@ async fn p5_12d_schema_v15_migrations_rollback_upgrade_and_zero_active_invariant
         .expect("v1..v15 migrations");
     assert_eq!(
         applied,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     );
     assert_eq!(
         MigrationRunner::current_version(&pool).await.unwrap(),
@@ -225,7 +225,11 @@ async fn p5_12d_schema_v15_migrations_rollback_upgrade_and_zero_active_invariant
         "COUNTRIES_MARKED_SUPPORTED must be 0"
     );
 
-    // 2. Rollback 0016 + 0015 -> seed legacy v14 customer + consent -> live upgrade v14 -> v16
+    // 2. Rollback 0019..0015 -> seed legacy v14 customer + consent -> live upgrade v14 -> v19
+    let down_0019 = include_str!(
+        "../../../db/migrations/0019_phase5_transactional_email_and_onboarding.down.sql"
+    );
+    sqlx::raw_sql(down_0019).execute(&pool).await.unwrap();
     let down_0018 = include_str!(
         "../../../db/migrations/0018_phase5_global_readiness_evidence_ledger.down.sql"
     );
@@ -279,7 +283,7 @@ async fn p5_12d_schema_v15_migrations_rollback_upgrade_and_zero_active_invariant
     let upgraded = MigrationRunner::run_pending_migrations(&pool)
         .await
         .expect("v14 -> v16 upgrade");
-    assert_eq!(upgraded, vec![15, 16, 17, 18]);
+    assert_eq!(upgraded, vec![15, 16, 17, 18, 19]);
 
     let (lawful_basis, comm_class): (String, String) = sqlx::query_as(
         "SELECT lawful_basis, communication_class FROM customer_consents WHERE id = $1",

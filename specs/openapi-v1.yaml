@@ -1325,6 +1325,100 @@ paths:
         '204':
           description: Stripe configuration revoked
 
+  /admin/settings/notifications/email:
+    get:
+      operationId: adminGetEmailNotificationConfig
+      tags: [AdminStore]
+      summary: Get redacted store transactional email provider configuration (never returns credentials)
+      security:
+        - adminBearer: []
+      responses:
+        '200':
+          description: Redacted transactional email configuration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminEmailConfigView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      operationId: adminUpsertEmailNotificationConfig
+      tags: [AdminStore]
+      summary: Configure or update encrypted (FQMF2) transactional email provider credentials (step-up MFA)
+      security:
+        - adminBearer: []
+      parameters:
+        - in: header
+          name: X-Step-Up-Verified
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpsertEmailConfigRequest' }
+      responses:
+        '200':
+          description: Encrypted transactional email configuration saved (redacted view returned)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminEmailConfigView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/settings/notifications/email/test:
+    post:
+      operationId: adminSendTestEmailNotification
+      tags: [AdminStore]
+      summary: Idempotently queue a transactional test email delivery (step-up MFA & Idempotency-Key)
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+        - in: header
+          name: X-Step-Up-Verified
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SendTestEmailRequest' }
+      responses:
+        '202':
+          description: Test email delivery queued (recipient address encrypted while pending and wiped upon terminal state)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminEmailDeliveryView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/notifications/email/deliveries:
+    get:
+      operationId: adminListEmailDeliveries
+      tags: [AdminStore]
+      summary: List redacted transactional email delivery audit records
+      security:
+        - adminBearer: []
+      parameters:
+        - in: query
+          name: limit
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200':
+          description: List of redacted email deliveries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdminEmailDeliveryView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /admin/orders/{order_id}/refunds:
     post:
       operationId: adminCreateRefund
@@ -7028,3 +7122,83 @@ components:
           description: Authoritative database-backed users.is_platform_admin flag (never inferred from role_slug or permissions)
         step_up_verified_until: { type: [string, 'null'], format: date-time }
         expires_at: { type: string, format: date-time }
+
+    AdminEmailConfigView:
+      type: object
+      required:
+        - store_id
+        - provider_kind
+        - enabled
+        - from_name
+        - from_email
+        - smtp_tls_mode
+        - has_credential
+        - notify_order_confirmed
+        - notify_fulfillment_shipped
+        - notify_refund_succeeded
+      properties:
+        store_id: { type: string, format: uuid }
+        provider_kind: { type: string, enum: [disabled, console_sink, smtp, resend_https] }
+        enabled: { type: boolean }
+        from_name: { type: string }
+        from_email: { type: string, format: email }
+        reply_to_email: { type: [string, 'null'] }
+        smtp_host: { type: [string, 'null'] }
+        smtp_port: { type: [integer, 'null'] }
+        smtp_tls_mode: { type: string, enum: [starttls, implicit_tls, none_local_test] }
+        smtp_username: { type: [string, 'null'] }
+        has_credential: { type: boolean }
+        credential_hint: { type: [string, 'null'] }
+        api_endpoint_url: { type: [string, 'null'] }
+        notify_order_confirmed: { type: boolean }
+        notify_fulfillment_shipped: { type: boolean }
+        notify_refund_succeeded: { type: boolean }
+        last_tested_at: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+
+    UpsertEmailConfigRequest:
+      type: object
+      required: [provider_kind, enabled, from_name, from_email]
+      properties:
+        provider_kind: { type: string, enum: [disabled, console_sink, smtp, resend_https] }
+        enabled: { type: boolean }
+        from_name: { type: string }
+        from_email: { type: string, format: email }
+        reply_to_email: { type: [string, 'null'] }
+        smtp_host: { type: [string, 'null'] }
+        smtp_port: { type: [integer, 'null'] }
+        smtp_tls_mode: { type: [string, 'null'], enum: [starttls, implicit_tls, none_local_test, null] }
+        smtp_username: { type: [string, 'null'] }
+        credential: { type: [string, 'null'] }
+        api_endpoint_url: { type: [string, 'null'] }
+        notify_order_confirmed: { type: [boolean, 'null'] }
+        notify_fulfillment_shipped: { type: [boolean, 'null'] }
+        notify_refund_succeeded: { type: [boolean, 'null'] }
+
+    SendTestEmailRequest:
+      type: object
+      required: [recipient_email]
+      properties:
+        recipient_email: { type: string, format: email }
+        locale: { type: [string, 'null'] }
+
+    AdminEmailDeliveryView:
+      type: object
+      required: [id, store_id, template_key, locale, recipient_email_sha256, subject, status, attempts, max_attempts, next_attempt_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        store_id: { type: string, format: uuid }
+        outbox_event_id: { type: [string, 'null'], format: uuid }
+        template_key: { type: string }
+        locale: { type: string }
+        recipient_email_sha256: { type: string }
+        subject: { type: string }
+        status: { type: string, enum: [queued, retry_scheduled, sent, dead_lettered, suppressed_tombstone] }
+        attempts: { type: integer }
+        max_attempts: { type: integer }
+        next_attempt_at: { type: string, format: date-time }
+        provider_message_id: { type: [string, 'null'] }
+        last_error_sanitized: { type: [string, 'null'] }
+        sent_at: { type: [string, 'null'], format: date-time }
+        dead_lettered_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
