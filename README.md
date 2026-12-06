@@ -1,8 +1,8 @@
 # FERQORA — The Open Commerce Platform (Self-Hosted Community Edition)
 
 - **License:** Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE))
-- **Release Track:** Pre-1.0 Public Community Preview (`v0.6.0-preview.1` — **Source-Only / UNSIGNED**)
-- **Core Stack:** Rust (`MSRV 1.89.0`, 21 workspace crates, Axum + Tokio + SQLx) · PostgreSQL 16 (Schema `v19`) · React + TypeScript Admin & Storefront SPAs · Typed TypeScript SDKs (`@ferqora/sdk`, `@ferqora/theme-sdk`, `@ferqora/extension-sdk`)
+- **Release Track:** Engineering Preview (`v2.0.0-preview.1` — **Source-Only / UNSIGNED**; external legal/QSA/pilot/signing gates `M1.5` & `M4.5` remain `EXTERNAL_GATE_PENDING`)
+- **Core Stack:** Rust (`MSRV 1.89.0`, `23` workspace crates, Axum + Tokio + SQLx) · PostgreSQL 16 (Schema `v28`) · React + TypeScript Admin & Storefront SPAs · Typed TypeScript SDKs (`@ferqora/sdk`, `@ferqora/theme-sdk`, `@ferqora/extension-sdk`)
 
 > **Operating Model & Preview Notice:** FERQORA Self-Hosted Community Edition is open-source commerce software operated directly by each merchant/operator on their own infrastructure. Each merchant remains the sole Seller of Record and brings their own payment processor account (BYO Stripe or manual payment methods). This initial Community Preview is **source-only and unsigned** — pre-built public GHCR container images and cryptographically signed releases are not yet published.
 
@@ -19,7 +19,7 @@ See the complete, step-by-step **[Self-Hosted Community Edition Guide](docs/38-s
 git clone https://github.com/duongtm69/ferqora.git
 cd ./ferqora
 
-# Start a local PostgreSQL 16 instance and apply all migrations (v1..v19)
+# Start a local PostgreSQL 16 instance and apply all migrations (v1..v28)
 export DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5432/ferqora"
 cargo run --locked --bin ferqora -- migrate
 
@@ -58,11 +58,13 @@ Then build with `APK_REPOSITORY_BASE="http://host.docker.internal:18080"` (or su
 
 | Area | Status Today (Self-Hosted Community Edition) | Notes / Known Limitations |
 |---|---|---|
-| Core Commerce Engine (`apps/api`, `apps/worker`) | **Supported (Local/Self-Hosted)** | 21 Rust crates, 202 OpenAPI 3.1 operations (100% route parity), `SKIP LOCKED` worker, integer-only `Money` (`i64`), multi-tenant `(store_id, id)` isolation, atomic inventory & refund ceiling triggers |
+| Core Commerce Engine (`apps/api`, `apps/worker`) | **Supported (Local/Self-Hosted)** | `23` Rust crates, `200` OpenAPI paths / `243` operations (`100%` route parity), read-only bounded GraphQL v2, `SKIP LOCKED` worker, integer-only `Money` (`i64`), multi-tenant `(store_id, id)` isolation, atomic multi-WH & bundle inventory, refund ceiling triggers |
+| Enterprise Commerce (`v2.0`, Migrations `0024..0028`) | **Supported (Local/Self-Hosted)** | B2B organizations/Net terms/quotes, composite bundles, sandboxed WASM policy hooks, POS register/offline sync, Shopify & Magento 2 `migrate-import`, OIDC/SAML SSO + instant SCIM revocation, VN Decree 70 & Peppol UBL e-invoicing, `FQMF2` SIEM NDJSON export |
+| Cloud Cell Control Plane & Ecosystem (`v2.0` Waves 4–5) | **Tooling & Verification Supported; SaaS Commercial Gates Pending** | `ferqora-cloud-control-plane`, `deploy/cloud/` templates, `ferqora cloud` CLI (`cell-plan`, `verify-pitr`, `support-grant`, `exit-export`), Ed25519 registry pipeline & LTS audit scripts (`M4.5` legal/QSA/cohort activation `EXTERNAL_GATE_PENDING`) |
 | Auth, Staff RBAC & TOTP MFA | **Supported (Local/Self-Hosted)** | Argon2id password hashing, TOTP MFA, session management, step-up MFA, audit logging |
 | Admin & Storefront SPAs + SDKs | **Supported (Local/Self-Hosted)** | React + Vite SPAs (`WCAG 2.2 AA` verified tokens), `@ferqora/sdk`, `@ferqora/theme-sdk`, `@ferqora/extension-sdk` |
 | Payments (Manual & BYO Stripe) | **Test Mode Verified; Live Requires Operator Setup** | Stripe Test Mode verified; merchants operate their own BYO Stripe accounts & PCI DSS v4.0.1 SAQ A compliance |
-| Encrypted Backups & Restore | **Supported (Local CLI / Envelope v2)** | AEAD encrypted backup wrapper (`ferqora.backup.envelope.v2`), schema `v1..v19` up/down migrations |
+| Encrypted Backups & Restore | **Supported (Local CLI / Envelope v2)** | AEAD encrypted backup wrapper (`ferqora.backup.envelope.v2`), schema `v1..v28` up/down migrations |
 | Public Pre-Built GHCR Images & Signed Releases | **Not Yet Published (Roadmap)** | Build locally from source; keyless Sigstore/Rekor signing & public GHCR publication await separate release governance |
 | Automated Statutory E-Invoicing / VIES / Tax Filing | **Roadmap Only** | Deterministic integer tax engine included; merchants must configure local rates & statutory filing externally |
 | Hosted Multi-Tenant SaaS & Commercial Country Activation | **Not Active (Roadmap)** | All 249 ISO markets remain `pending_review` (`0` commercially activated) |
@@ -73,6 +75,8 @@ Then build with `APK_REPOSITORY_BASE="http://host.docker.internal:18080"` (or su
 
 | Path | Description |
 |---|---|
+| [docs/41-lts-lifecycle-and-ecosystem-registry.md](docs/41-lts-lifecycle-and-ecosystem-registry.md) | Wave 5 Ecosystem Ed25519 registry pipeline, `1.x`/`2.x` LTS lifecycle & 12-month `/api/v1/*` deprecation policy |
+| [docs/40-cloud-legal-dpa-and-pci-readiness.md](docs/40-cloud-legal-dpa-and-pci-readiness.md) | Wave 4 FERQORA Cloud billing isolation, DPA/ToS checklist & PCI DSS v4.0.1 SAQ A gate ledger |
 | [docs/39-master-production-roadmap.md](docs/39-master-production-roadmap.md) | Master 5-Wave Production Roadmap (`Community GA` → `Community v1.1` → `Enterprise v2.0` → `FERQORA Cloud` → `Ecosystem & LTS`) |
 | [docs/38-self-hosted-community-edition-guide.md](docs/38-self-hosted-community-edition-guide.md) | Complete self-hosting, portable APK mirror, Docker Compose, TLS, backup/restore, upgrade/rollback & troubleshooting guide |
 | [docs/13-developer-setup-and-operations.md](docs/13-developer-setup-and-operations.md) | Developer setup, environment variables, workspace DAG, migrations & worker runbook |
@@ -88,8 +92,8 @@ Then build with `APK_REPOSITORY_BASE="http://host.docker.internal:18080"` (or su
 | [docs/09-state-machines.md](docs/09-state-machines.md) | Formal state machines (`Checkout`, `InventoryReservation`, `PaymentIntent`, `Order`, `Refund`, `Fulfillment`, `Return`) |
 | [docs/10-design-system-and-wireframes.md](docs/10-design-system-and-wireframes.md) | 3-tier design tokens & WCAG 2.2 AA contrast verification |
 | [docs/11-permissions-and-isolation.md](docs/11-permissions-and-isolation.md) | Staff RBAC permission matrix, step-up MFA & tenant isolation |
-| [specs/openapi-v1.yaml](specs/openapi-v1.yaml) | OpenAPI 3.1.0 contract (167 paths, 202 operations) |
-| [db/migrations/](db/migrations/) | Deterministic PostgreSQL 16 up/down migrations (`0001`–`0019`) |
+| [specs/openapi-v1.yaml](specs/openapi-v1.yaml) | OpenAPI 3.1.0 contract (200 paths, 243 operations) |
+| [db/migrations/](db/migrations/) | Deterministic PostgreSQL 16 up/down migrations (`0001`–`0028`) |
 
 ---
 

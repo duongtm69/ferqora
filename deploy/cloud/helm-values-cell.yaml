@@ -1,0 +1,41 @@
+# FERQORA Cloud — Per-Tenant Kubernetes Cell Helm Values Template (Wave 4 M4.1/M4.2)
+cell:
+  region: us-east
+  tier: growth
+  controlPlaneRequiredForRuntime: false
+  networkPolicy:
+    denyCrossTenantEgress: true
+    allowMetadataServiceAccess: false
+
+api:
+  replicaCount: 2
+  port: 8080
+  readinessProbe:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    failureThreshold: 3
+  securityContext:
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+
+worker:
+  replicaCount: 1
+  securityContext:
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    allowPrivilegeEscalation: false
+
+backup:
+  envelopeSchema: ferqora.backup.envelope.v2
+  r2WormObjectLock: true
+  rpoLagTargetMinutes: 15
+  rtoTargetMinutes: 60
+
+ingress:
+  acmeTlsEnabled: true
+  enforceHttps: true
+  hstsMaxAgeSeconds: 31536000

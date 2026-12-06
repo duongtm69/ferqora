@@ -18,6 +18,7 @@ members = [
   "crates/ferqora-payment",
   "crates/ferqora-orders",
   "crates/ferqora-checkout",
+  "crates/ferqora-cloud-control-plane",
   "crates/ferqora-migrator",
   "crates/ferqora-poc",
   "apps/api",
@@ -68,6 +69,7 @@ ferqora-cart = { path = "crates/ferqora-cart" }
 ferqora-payment = { path = "crates/ferqora-payment" }
 ferqora-orders = { path = "crates/ferqora-orders" }
 ferqora-checkout = { path = "crates/ferqora-checkout" }
+ferqora-cloud-control-plane = { path = "crates/ferqora-cloud-control-plane" }
 ferqora-migrator = { path = "crates/ferqora-migrator" }
 
 [profile.dev.package.sha2]

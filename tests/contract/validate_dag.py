@@ -33,6 +33,7 @@ ALLOWED_INTERNAL_DEPS = {
     "ferqora-promotion": {"ferqora-foundation", "ferqora-observability", "ferqora-store", "ferqora-catalog", "ferqora-customer"},
     "ferqora-content": {"ferqora-foundation", "ferqora-observability", "ferqora-store"},
     "ferqora-extension": {"ferqora-foundation", "ferqora-observability", "ferqora-store", "ferqora-identity"},
+    "ferqora-cloud-control-plane": {"ferqora-foundation", "ferqora-observability", "ferqora-store"},
     "ferqora-migrator": {"ferqora-foundation", "ferqora-observability", "ferqora-store"},
     # L3
     "ferqora-cart": {
@@ -68,7 +69,8 @@ ALLOWED_INTERNAL_DEPS = {
     },
     "ferqora-cli": {
         "ferqora-foundation", "ferqora-observability", "ferqora-store",
-        "ferqora-identity", "ferqora-content", "ferqora-extension", "ferqora-migrator", "ferqora-api",
+        "ferqora-identity", "ferqora-content", "ferqora-extension",
+        "ferqora-migrator", "ferqora-cloud-control-plane", "ferqora-api",
     },
 }
 

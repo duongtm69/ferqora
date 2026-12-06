@@ -2,7 +2,28 @@
 
 All notable changes to FERQORA are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-> **Publication Status Notice:** `v0.6.0-preview.1` (and earlier `v0.5.14-preview.1`) are **unsigned, source-only** Pre-1.0 Community Preview releases. Pre-built public GHCR container images and cryptographically signed releases remain on the roadmap.
+> **Publication Status Notice:** `v2.0.0-preview.1` (and earlier `v0.6.0-preview.1` / `v0.5.14-preview.1`) are **unsigned, source-only** releases. Pre-built public GHCR container images, cryptographically signed releases, QSA PCI SAQ A AoC, legal DPA clearance, external pentests, and 30-day pilot sign-offs (`M1.5`, `M4.5`) remain `EXTERNAL_GATE_PENDING`.
+
+## [2.0.0-preview.1] — 2026-12-06 (Waves 2–5 Engineering Completion — Source-Only, Unsigned)
+
+### Added
+- **Wave 2 (`Community v1.1`, `PostgreSQL 16` Schema `v20..v23`, PR #29):** Visual Theme Layout Editor & ETag invalidation (`M2.1`), Multi-Location Intelligent Inventory Routing & Split Shipments verified under 50-way checkout contention (`M2.2`), Gift Cards & Double-Entry Store Credit Ledgers verified under 20-way race + 50k CSV async bulk jobs (`M2.3`), and Pre-Aggregated Analytics + VNPay/PayPal/Stripe Tax/Valkey/Meilisearch adapters (`M2.4`).
+- **Wave 3 (`Enterprise v2.0`, `PostgreSQL 16` Schema `v24..v28`, PR #30):**
+  - **B2B Commerce (`M3.1`):** `b2b_organizations`, `b2b_company_members`, Net `15/30/60` credit terms, reverse-charge tax support, and `Quotes → Order` enforcement (`ferqora-customer`, `ferqora-orders`).
+  - **Composite Bundles & Atomic Reservation (`M3.2`):** `product_bundle_components` & `product_grouped_links` with ordered `FOR UPDATE` multi-SKU bundle reservation (`ferqora-catalog`, `ferqora-inventory`).
+  - **Sandboxed WASM Policy Engine (`M3.3`):** Pure-Rust `#![forbid(unsafe_code)]` WebAssembly MVP interpreter in `ferqora-extension` with fuel metering, `<= 16 MiB` memory limit, and fail-closed host/WASI import rejection.
+  - **POS Channel & Bounded GraphQL v2 (`M3.4`):** `pos_registers`, `pos_shifts`, offline idempotent POS sync & shift close reconciliation, plus read-only `POST /api/v2/storefront/graphql` guarded pre-DB (depth `<= 8`, complexity `<= 64`).
+  - **Financial-Reconciled ETL Migrator (`M3.5`):** Added workspace crate `crates/ferqora-migrator` and CLI `ferqora migrate-import --platform shopify|magento2`.
+  - **Enterprise SSO, SCIM, E-Invoicing & SIEM (`M3.6`):** OIDC/SAML SSO with instant SCIM session revocation, VN Decree 70 & EU Peppol UBL 2.1 e-invoicing (`ferqora-tax`), and `FQMF2` encrypted SIEM NDJSON exporter (`ferqora-observability`).
+  - **API, SDK & UI Parity:** Expanded `specs/openapi-v1.yaml` to `200` paths / `243` operations (`100%` Axum parity), `@ferqora/sdk` (`26/26`), and Admin UI `/enterprise/v2-0` (`10/10` files / `24/24` Vitest).
+- **Wave 4 (`FERQORA Cloud` Control Plane, `M4.1`–`M4.5`, PR #31):**
+  - Added workspace crate `crates/ferqora-cloud-control-plane` (`#![forbid(unsafe_code)]`), `deploy/cloud/` Kubernetes/Compose/Canary templates, `ferqora cloud` CLI subcommands (`cell-plan`, `verify-pitr`, `support-grant`, `exit-export`), and [docs/40-cloud-legal-dpa-and-pci-readiness.md](docs/40-cloud-legal-dpa-and-pci-readiness.md).
+  - Verified Control Plane Outage Survival, DNS/ACME canary `/readyz` rollback, `ferqora.backup.envelope.v2` PITR SLO (`RPO <= 15m`, `RTO <= 60m`), `<= 4h` owner-approved support grants logged in `audit_events`, isolated `PlatformSaasSubscriptions` billing compartment, and live PG16 1-Click Community Exit export.
+- **Wave 5 (Ecosystem Directory, LTS Cadence & Quarterly Audits, PR #31):**
+  - Added `scripts/verify_registry_package.py` + `tests/contract/test_ecosystem_registry_pipeline.py` (SemVer, XSS guard, SHA-256 + Ed25519 signature verification), `docs/41-lts-lifecycle-and-ecosystem-registry.md`, `scripts/validate_lts_deprecation_policy.py`, and `scripts/run_quarterly_dr_and_supply_chain_audit.py`.
+
+### External Pending Gates (`M1.5`, `M4.5`)
+- Public signed container releases (`EXT-SIGNING-01`), QSA PCI DSS v4.0.1 SAQ A AoC, legal DPA/ToS sign-off, independent external pentest, 30-day multi-region pilot validation, and commercial country cohort promotion (`0/249` active) remain `EXTERNAL_GATE_PENDING`.
 
 ## [0.6.0-preview.1] — 2026-12-06 (Wave 1 Community Release Candidate — Source-Only, Unsigned)
 

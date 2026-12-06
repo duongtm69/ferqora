@@ -1,0 +1,88 @@
+# =============================================================================
+# FERQORA Cloud — Isolated Per-Tenant Cell Runtime Template (Wave 4 M4.1 / ADR-008)
+# Guarantees Control Plane Outage Survival: merchant data plane (api + worker + pg16)
+# runs with zero runtime dependency on the central control plane.
+# =============================================================================
+services:
+  cell-postgres:
+    image: postgres:16-alpine@sha256:16bc17c64a573ef34162af9298258d1aec548232985b33ed7b1eac33ba35c229
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${CELL_PG_ADMIN_USER:?CELL_PG_ADMIN_USER is required}
+      POSTGRES_PASSWORD: ${CELL_PG_ADMIN_PASSWORD:?CELL_PG_ADMIN_PASSWORD is required}
+      POSTGRES_DB: ${CELL_DB_NAME:?CELL_DB_NAME is required}
+    volumes:
+      - cell_pgdata:/var/lib/postgresql/data
+    networks:
+      - cell_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${CELL_PG_ADMIN_USER} -d $${CELL_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+
+  cell-api:
+    image: ${FERQORA_CELL_API_IMAGE:?FERQORA_CELL_API_IMAGE is required}
+    restart: unless-stopped
+    depends_on:
+      cell-postgres:
+        condition: service_healthy
+    environment:
+      FERQORA_ENV: production
+      FERQORA_CELL_ID: ${CELL_ID:?CELL_ID is required}
+      FERQORA_TENANT_SLUG: ${TENANT_SLUG:?TENANT_SLUG is required}
+      FERQORA_BIND_ADDR: 0.0.0.0:8080
+      DATABASE_URL: postgres://${CELL_RUNTIME_USER:?CELL_RUNTIME_USER is required}:${CELL_RUNTIME_PASSWORD:?CELL_RUNTIME_PASSWORD is required}@cell-postgres:5432/${CELL_DB_NAME:?CELL_DB_NAME is required}
+      FERQORA_MASTER_KEY: ${CELL_KMS_ENVELOPE_KEY:?CELL_KMS_ENVELOPE_KEY is required}
+      FERQORA_SESSION_SECRET: ${CELL_SESSION_SECRET:?CELL_SESSION_SECRET is required}
+      FERQORA_STRIPE_WEBHOOK_SECRET: ${CELL_STRIPE_WEBHOOK_SECRET:?CELL_STRIPE_WEBHOOK_SECRET is required}
+      FERQORA_CONTROL_PLANE_REQUIRED: "false"
+    networks:
+      - cell_internal
+      - edge_ingress
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  cell-worker:
+    image: ${FERQORA_CELL_WORKER_IMAGE:?FERQORA_CELL_WORKER_IMAGE is required}
+    restart: unless-stopped
+    depends_on:
+      cell-postgres:
+        condition: service_healthy
+    environment:
+      FERQORA_ENV: production
+      FERQORA_CELL_ID: ${CELL_ID:?CELL_ID is required}
+      DATABASE_URL: postgres://${CELL_RUNTIME_USER:?CELL_RUNTIME_USER is required}:${CELL_RUNTIME_PASSWORD:?CELL_RUNTIME_PASSWORD is required}@cell-postgres:5432/${CELL_DB_NAME:?CELL_DB_NAME is required}
+      FERQORA_MASTER_KEY: ${CELL_KMS_ENVELOPE_KEY:?CELL_KMS_ENVELOPE_KEY is required}
+      FERQORA_R2_BUCKET_PREFIX: ${CELL_R2_PREFIX:?CELL_R2_PREFIX is required}
+    networks:
+      - cell_internal
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  cell_internal:
+    internal: true
+  edge_ingress:
+
+volumes:
+  cell_pgdata:
