@@ -3,12 +3,22 @@ name: FERQORA CI — Contracts, Rust Core, PG16 v1..v28, SDKs, Frontends, Contai
 on:
   pull_request:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'reports/**'
+      - '.vscode/**'
   push:
     branches: [main, 'feat/**']
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'reports/**'
+      - '.vscode/**'
   workflow_dispatch:
   schedule:
-    # Weekly automated security, dependency & container scan (Monday 04:00 UTC)
-    - cron: '0 4 * * 1'
+    # Monthly automated security, dependency & container scan (1st of month 04:00 UTC)
+    - cron: '0 4 1 * *'
 
 # Deny-all default; each job grants strictly the minimum permission it requires.
 permissions: {}
@@ -124,6 +134,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
           toolchain: '1.89.0'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: 'msrv-1.89'
       - name: Check Full Workspace Compiles on MSRV 1.89.0
         run: cargo check --workspace --all-targets --locked
 
@@ -140,6 +153,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            apps/admin/package-lock.json
+            apps/storefront/package-lock.json
       - name: Compile @ferqora/sdk
         working-directory: packages/sdk-ts
         run: npx --yes --package=typescript tsc --project tsconfig.json
@@ -195,6 +212,9 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: 'stable-pg16'
       - name: Migration v1..v28 Deterministic Forward / Down / Forward & Schema v28 Assertions
         run: |
           set -euo pipefail
@@ -393,6 +413,7 @@ jobs:
             --base-url "${APK_REPOSITORY_BASE}" \
             --manifest deploy/compose/apk-mirror-manifest.json \
             --alpine-keys-dir /tmp/ferqora-ci-alpine-keys
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Build All 5 Production Multi-Stage Images Deterministically (linux/amd64)
         env:
           APK_REPOSITORY_BASE: ${{ vars.FERQORA_APK_REPOSITORY_BASE }}
@@ -401,6 +422,8 @@ jobs:
           test -n "${APK_REPOSITORY_BASE}"
           for svc in api worker admin storefront proxy; do
             docker buildx build --load --platform linux/amd64 \
+              --cache-from "type=gha,scope=ferqora-${svc}" \
+              --cache-to "type=gha,mode=max,scope=ferqora-${svc}" \
               --build-arg SOURCE_DATE_EPOCH=1795651200 \
               --build-arg "APK_REPOSITORY_BASE=${APK_REPOSITORY_BASE}" \
               -f "deploy/compose/Dockerfile.${svc}" -t "ferqora-${svc}:ci" .
@@ -436,7 +459,7 @@ jobs:
     name: P5-01 Clean-Room Self-Hosted Installation E2E (15 checks, Chromium)
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && vars.FERQORA_APK_REPOSITORY_BASE != ''
+    if: ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && vars.FERQORA_APK_REPOSITORY_BASE != ''
     needs: [contracts-security-sdks, frontend-apps, rust-and-postgres-invariants, docker-build-and-security-scan]
     permissions:
       contents: read
@@ -470,10 +493,22 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
+      - name: Cache Playwright Chromium Browser (P5-01)
+        id: playwright-cache-p501
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-py311-${{ hashFiles('tests/e2e/self_hosted_installation_e2e.py') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-py311-
       - name: Install Playwright & Chromium for P5-01 Browser Verification
         run: |
           python3 -m pip install --no-cache-dir playwright pyyaml==6.0.2
-          python3 -m playwright install --with-deps chromium
+          if [ "${{ steps.playwright-cache-p501.outputs.cache-hit }}" != "true" ]; then
+            python3 -m playwright install --with-deps chromium
+          else
+            python3 -m playwright install-deps chromium
+          fi
       - name: Run P5-01 Clean-Room Self-Hosted Installation E2E (15 checks)
         run: |
           mkdir -p "$RUNNER_TEMP/e2e-p5-01-artifacts"
@@ -500,7 +535,7 @@ jobs:
     name: P5-02 Developer Ecosystem E2E (8 checks, Theme/Extension SDKs, CLI & Chromium)
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     needs: [contracts-security-sdks, frontend-apps, rust-and-postgres-invariants]
     permissions:
       contents: read
@@ -514,9 +549,14 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: apps/storefront/package-lock.json
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
           toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: 'stable-p502'
       - name: Build Rust Binaries, SDKs & Storefront Bundle for P5-02
         run: |
           cargo build --locked --bin ferqora --bin ferqora-api --bin ferqora-worker
@@ -524,10 +564,22 @@ jobs:
           (cd packages/theme-sdk && npx --yes --package=typescript tsc --project tsconfig.json)
           (cd packages/extension-sdk && npx --yes --package=typescript tsc --project tsconfig.json)
           (cd apps/storefront && npm ci --no-audit --no-fund && npm run build)
+      - name: Cache Playwright Chromium Browser (P5-02)
+        id: playwright-cache-p502
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-py311-${{ hashFiles('tests/e2e/developer_ecosystem_e2e.py') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-py311-
       - name: Install Playwright & Chromium for P5-02 Storefront Theme Verification
         run: |
           python3 -m pip install --no-cache-dir playwright pyyaml==6.0.2
-          python3 -m playwright install --with-deps chromium
+          if [ "${{ steps.playwright-cache-p502.outputs.cache-hit }}" != "true" ]; then
+            python3 -m playwright install --with-deps chromium
+          else
+            python3 -m playwright install-deps chromium
+          fi
       - name: Start Isolated PostgreSQL 16 Container for P5-02
         run: |
           docker run -d --name ferqora-p502-ci-pg16 \
@@ -568,7 +620,7 @@ jobs:
     name: P5-03 Private Pilot Readiness, Commerce & DR E2E (8 checks)
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && vars.FERQORA_APK_REPOSITORY_BASE != ''
+    if: ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && vars.FERQORA_APK_REPOSITORY_BASE != ''
     needs: [contracts-security-sdks, frontend-apps, rust-and-postgres-invariants, docker-build-and-security-scan]
     permissions:
       contents: read
@@ -622,7 +674,7 @@ jobs:
     name: P5-04 Isolated RPO & 7-Stage RTO Validation Drill
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && vars.FERQORA_APK_REPOSITORY_BASE != ''
+    if: ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && vars.FERQORA_APK_REPOSITORY_BASE != ''
     needs: [contracts-security-sdks, frontend-apps, rust-and-postgres-invariants, docker-build-and-security-scan]
     permissions:
       contents: read
